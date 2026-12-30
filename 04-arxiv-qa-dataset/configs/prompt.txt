@@ -9,13 +9,6 @@ Generate exactly two question‑answer pairs from the abstract below. The questi
 
 Do NOT ask for simple definitions or factual extraction (e.g., "What is X?"). Do NOT copy whole sentences. Each answer must combine ideas from at least two different parts of the abstract, paraphrased in your own words. If the abstract does not support two high‑quality synthetic pairs, output an empty array: [].
 
-Example of a good synthetic Q&A (for a different abstract about a new transformer variant):
-
-{
-  "question": "Why does the proposed sparse attention mechanism reduce memory usage compared to full attention?",
-  "answer": "The sparse mechanism only computes attention over a fixed window and a set of global tokens, whereas full attention pairs every token with every other token. This reduces the number of pairwise computations from O(n^2) to O(n), which lowers memory footprint."
-}
-
 Now generate two such pairs for the abstract below. Output the JSON as a single line (no newlines or indentation). Do not escape single quotes (use double quotes for strings, and write apostrophes normally). Use only valid JSON syntax and Output a valid JSON array with exactly 4 objects, in this order:
 
 [

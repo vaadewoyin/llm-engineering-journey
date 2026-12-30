@@ -1,72 +1,23 @@
-# Forest Cover Classifier
+# 01 · Forest cover classification
 
-### PyTorch MLP · CoverType Dataset · 94.2% Accuracy
+A PyTorch MLP predicts seven cover types from 54 cartographic features. The [data loader](src/mlp_trainer/data_processing.py) reserves 20% for testing and splits the remaining rows into 85% training and 15% validation. It stratifies by class and fits the scaler on training rows only.
 
-[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](...)
-[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](...)
+## Historical results
 
-> Configurable PyTorch MLP trainer for tabular multiclass classification.
-> Clean CLI, reproducible experiments.
-> **94.2% Accuracy on 581k real-world samples**
+| Hidden layers | Scheduler | Reported test accuracy |
+|---|---|---:|
+| 128 | None | 82.0% |
+| 128, 96 | None | 91.9% |
+| 128, 96 | ReduceLROnPlateau | 94.2% |
 
-```
+These runs differ by 12.2 percentage points from first to last. The table compares multiple configurations on the test set. Treat it as exploratory. The original report lacks per-run seeds and saved predictions, and the early trainer accumulated validation accuracy across epochs. The revised trainer resets that metric, weights losses by example count and prints percentages correctly. No historical score was recalculated.
 
-## The problem
-
-Predict forest cover type using cartographic variables (elevation, slope, soil type, etc.). This is a real USDA dataset, not a toy.
-
-The goal of this project was not to squeeze out max accuracy but to build the trainer correctly : clean CLI, configurable architecture, reproducible result and proper plots.
-
-## Results
-
-| Config              | Hidden sizes | Test Acc | Notes                                            |
-| ------------------- | ------------ | -------- | ------------------------------------------------ |
-| Baseline            | [128]        | 82%      | Single layer                                     |
-| Best (2 layers)     | [128, 96]    | 91.9%    | Two layers, ReLU                                 |
-| Best + lr_scheduler | [128, 96]    | 94.2%    | + ReduceLROnPlateau (factor=0.5, patience=3)     |
-```
-
-**Key finding:** Adding a second hidden layer and using a ReduceLROnPlateau scheduler improved accuracy by 12% (from 82% to 94.2%). On this dataset, which mixes both continuous variable with 40 binary soil type indicator, a single layer is not sufficient to capture the interaction between the features.
-
-## Architecture
-
-```
-Input(54) → Linear(128) → ReLU → Linear(96) → ReLU → Linear(7)
-```
-
-A two‑layer MLP with decreasing hidden sizes (128 → 96), a common pattern - was used for training. The first layer learns complex interactions between the features, while the second layer helps compress those learned interactions into class‑relevant representations.
-
-**Why this two sizes:** The sizes [128, 96] was chosen by manual search over [128], [128, 96], [256], [128, 32]. The chosen sizes gave best validation and test accuracy
-
-**Why ReLU:** The ReLU activation function, a good default for most problems, was chosen for its simplicity and efficiency
-
-## Key Insights
-
-**1. Depth matters more than width on this dataset.**
-
-**2. Stratified split ensures reliable evaluation and helps model generalisation**
-
-**3. Standard scaling was essential for proper convergence because features were on different scales**
-
-## Usage
+## Run from this directory
 
 ```bash
-# 1.Clone and enter the project
-git clone https://github.com/vaadewoyin/llm-engineering-journey.git
-cd llm-engineering-journey/week-01-mlp-trainer
-
-# 2. Install dependencies & sync
-uv sync
-
-# 3.Run training
-uv run mlp-trainer # for default parameters
-
-# Custom run (20 epochs, two hidden layers [128, 96])
-uv run mlp-trainer  --epochs 20 --hidden-dim 128 -- hidden-dim 96
+uv sync --locked
+uv run mlp-trainer --epochs 20 --hidden-dim 128 --hidden-dim 96 --use-scheduler --seed 45
+uv run python -m pytest -q tests
 ```
 
-## What I'd do next
-
-- **Improve CLI output** – use Rich for better‑looking tables and progress bars.
-- **Handle class imbalance** - use class weighted loss
-- **Per class analysis** - Analyse performance per class and also generate confusion matrix
+The first training run downloads CoverType. The command illustrates the two-layer architecture. Exact recovery of the reported scores is unverified. The [tests](tests/test_trainer.py) use synthetic data and check parameter updates, metric isolation, uneven batches and initialization. The [notebooks](notebooks/) preserve earlier explorations.

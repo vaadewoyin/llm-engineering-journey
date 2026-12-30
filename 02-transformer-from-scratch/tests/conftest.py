@@ -1,6 +1,7 @@
 import pytest
 import torch
 
+
 @pytest.fixture
 def input_data():
     batch_size = 2
@@ -10,5 +11,3 @@ def input_data():
     y = torch.randint(0, 4, (batch_size,))
     mask = torch.randint(0, 2, (batch_size, seq_len)).bool()
     return x, y, mask
-
-

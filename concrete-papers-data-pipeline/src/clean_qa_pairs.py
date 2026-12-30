@@ -1,6 +1,6 @@
 """Clean generated QA pairs using judge verdicts as a filter.
 
-Keep generated pairs whose (paper_id, question) key is marked "keep" in
+Keep generated pairs whose (paper_id, question, global_id, answer) key is marked "keep" in
 the judged pairs.
 """
 
@@ -41,7 +41,9 @@ def keep_keys(judged_rows, cfg):
     for row in judged_rows:
         if row.get("decision") != cfg.keep_decision:
             continue
-        keys.add(make_key(row, cfg.dedup_on))
+        key = make_key(row, (*cfg.dedup_on, "global_id", "answer"))
+        if all(key):
+            keys.add(key)
     return keys
 
 
@@ -54,7 +56,7 @@ def filter_generated(qa_rows, keys, cfg):
     for row in qa_rows:
         key = make_key(row, cfg.dedup_on)
 
-        if key not in keys:
+        if make_key(row, (*cfg.dedup_on, "global_id", "answer")) not in keys:
             dropped_no_keep += 1
             continue
 

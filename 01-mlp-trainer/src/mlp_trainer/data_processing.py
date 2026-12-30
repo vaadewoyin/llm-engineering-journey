@@ -13,9 +13,16 @@ def load_and_preprocess_data(batch_size, seed=45):
 
     # --- Preprocessing ---
     # Split dataset into train, val, test
-    x_train_full, x_test, y_train_full, y_test = train_test_split(x, y, stratify=y,
-                                                                test_size=0.2, random_state=seed)
-    x_train, x_val, y_train, y_val = train_test_split(x_train_full, y_train_full,stratify=y_train_full, test_size=0.15, random_state=seed)
+    x_train_full, x_test, y_train_full, y_test = train_test_split(
+        x, y, stratify=y, test_size=0.2, random_state=seed
+    )
+    x_train, x_val, y_train, y_val = train_test_split(
+        x_train_full,
+        y_train_full,
+        stratify=y_train_full,
+        test_size=0.15,
+        random_state=seed,
+    )
 
     # Scale dataset (standard scaler)
     scaler = StandardScaler()
@@ -37,9 +44,11 @@ def load_and_preprocess_data(batch_size, seed=45):
     test_dataset = TensorDataset(x_test_tensor, y_test_tensor)
 
     # Create Dataloader
-    g = torch.Generator()   #for deterministic DataLoader shuffling
+    g = torch.Generator()  # for deterministic DataLoader shuffling
     g.manual_seed(seed)
-    train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True, generator=g, drop_last=True)
+    train_loader = DataLoader(
+        train_dataset, batch_size=batch_size, shuffle=True, generator=g, drop_last=True
+    )
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
     test_loader = DataLoader(test_dataset, batch_size=batch_size, shuffle=False)
 
@@ -49,4 +58,3 @@ def load_and_preprocess_data(batch_size, seed=45):
 if __name__ == "__main__":
     train_loader, val_loader, test_loader = load_and_preprocess_data(batch_size=32)
     print("Sanity check:", len(train_loader))
-

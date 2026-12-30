@@ -40,9 +40,10 @@ def filter_pairs(source: Path, destination: Path, config: dict) -> tuple[int, in
     """Return counts of input lines and accepted pairs, including malformed lines in total."""
     total = passed = 0
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with source.open(encoding="utf-8") as records, destination.open(
-        "w", encoding="utf-8"
-    ) as output:
+    with (
+        source.open(encoding="utf-8") as records,
+        destination.open("w", encoding="utf-8") as output,
+    ):
         for line in records:
             total += 1
             try:
@@ -56,12 +57,16 @@ def filter_pairs(source: Path, destination: Path, config: dict) -> tuple[int, in
 
 
 def main() -> None:
-    import comet_ml
+    import os
 
     config = load_config(CONFIG_FILE_PATH)
     total, passed = filter_pairs(QA_PAIRS_PATH, FILTERED_PAIRS_PATH, config)
     print(f"Total Q&A pairs before filtering - {total}")
     print(f"Total Q&A pairs after filtering - {passed}")
+
+    if not os.getenv("COMET_API_KEY"):
+        return
+    import comet_ml
 
     experiment = comet_ml.Experiment(project_name="week04-qa-dataset")
     try:

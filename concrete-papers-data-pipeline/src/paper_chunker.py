@@ -1,4 +1,4 @@
-"""Downloads open-access papers from Semantic Scholar, converts PDFs to Markdown with Docling, and splits the methodology 
+"""Downloads open-access papers from Semantic Scholar, converts PDFs to Markdown with Docling, and splits the methodology
 and results/discussion sections into  chunks written as JSONL."""
 
 import html
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import requests
 import tiktoken
-import urllib3
+
 from dotenv import load_dotenv
 from requests.exceptions import ConnectionError, HTTPError, SSLError, Timeout
 from semanticscholar import SemanticScholar
@@ -20,11 +20,10 @@ from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling.datamodel.base_models import InputFormat
 from docling.datamodel.pipeline_options import PdfPipelineOptions
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # Schematic scholar api key
 load_dotenv()
-S2_API_KEY = os.getenv('S2_API_KEY')
+S2_API_KEY = os.getenv("S2_API_KEY")
 if not S2_API_KEY:
     raise RuntimeError("S2_API_KEY not found in environment / .env")
 
@@ -32,7 +31,7 @@ if not S2_API_KEY:
 def any_term_matches(text, terms):
     """Whole-word/phrase match, case-insensitive, no substring false-positives."""
     for term in terms:
-        pattern = rf'(?<![a-z0-9]){re.escape(term.lower())}(?![a-z0-9])'
+        pattern = rf"(?<![a-z0-9]){re.escape(term.lower())}(?![a-z0-9])"
         if re.search(pattern, text):
             return True
     return False
@@ -44,18 +43,32 @@ def is_relevant_paper(title, abstract):
     full_text = (title.lower()) + " " + ((abstract or "").lower())
 
     soil_related_terms = [
-        "soil", "laterite", "road", "pavement", "asphalt",
-        "bitumen", "geotechnical"
+        "soil",
+        "laterite",
+        "road",
+        "pavement",
+        "asphalt",
+        "bitumen",
+        "geotechnical",
     ]
 
     if any_term_matches(title.lower(), soil_related_terms):
-        return False  
+        return False
 
     policy_terms = [
-        "delphi", "questionnaire", "expert survey", "likert scale",
-        "semi-structured interview", "focus group", "policy",
-        "sustainability assessment", "life cycle assessment",
-        "review", "literature review", "state of the art", "meta-analysis"
+        "delphi",
+        "questionnaire",
+        "expert survey",
+        "likert scale",
+        "semi-structured interview",
+        "focus group",
+        "policy",
+        "sustainability assessment",
+        "life cycle assessment",
+        "review",
+        "literature review",
+        "state of the art",
+        "meta-analysis",
     ]
     if any_term_matches(full_text, policy_terms):
         return False
@@ -64,24 +77,50 @@ def is_relevant_paper(title, abstract):
         return False
 
     experimental_keywords = [
-        "compressive strength", "tensile strength", "flexural strength",
-        "mechanical properties", "mix design", "mix proportion",
-        "mix ratio", "workability", "slump",
-        "water-cement", "curing", "durability",
-        "microstructure", "sem", "xrd", "tga",
-        "specimen", "testing", "experimental", "trial mix",
-        "sample preparation", "test results",
-        "replacement", "replace", "substitution", "substituted",
-        "supplementary cementitious", "cement replacement",
-        "aggregate replacement", "alternative material"
+        "compressive strength",
+        "tensile strength",
+        "flexural strength",
+        "mechanical properties",
+        "mix design",
+        "mix proportion",
+        "mix ratio",
+        "workability",
+        "slump",
+        "water-cement",
+        "curing",
+        "durability",
+        "microstructure",
+        "sem",
+        "xrd",
+        "tga",
+        "specimen",
+        "testing",
+        "experimental",
+        "trial mix",
+        "sample preparation",
+        "test results",
+        "replacement",
+        "replace",
+        "substitution",
+        "substituted",
+        "supplementary cementitious",
+        "cement replacement",
+        "aggregate replacement",
+        "alternative material",
     ]
     if not any_term_matches(full_text, experimental_keywords):
         return False
 
     core_subject_terms = [
-        "concrete", "mortar", "cement paste",
-        "cement", "cementitious", "cementitious material",
-        "geopolymer", "alkali-activated", "alkali activated",
+        "concrete",
+        "mortar",
+        "cement paste",
+        "cement",
+        "cementitious",
+        "cementitious material",
+        "geopolymer",
+        "alkali-activated",
+        "alkali activated",
     ]
     if not any_term_matches(full_text, core_subject_terms):
         return False
@@ -94,14 +133,18 @@ def create_file_name(result):
     paper_id = result["paperId"]
     title = result["title"]
     year = result["year"]
-    title_mod = '_'.join(title.split()[:8])
+    title_mod = re.sub(r"[^A-Za-z0-9_-]", "_", "_".join(title.split()[:8]))[:90]
     return f"{paper_id[:5]}_{title_mod}_{year}"
 
 
-def download_s2_papers(api_key, materials_list, paper_count_per_material,
-                       save_dir, metadata_path):
+def download_s2_papers(
+    api_key, materials_list, paper_count_per_material, save_dir, metadata_path
+):
     """Downloads papers from Semantic Scholar to disk."""
     metadata = []
+    if metadata_path.exists():
+        with metadata_path.open(encoding="utf-8") as saved:
+            metadata = [json.loads(line) for line in saved if line.strip()]
 
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -111,11 +154,14 @@ def download_s2_papers(api_key, materials_list, paper_count_per_material,
     }
 
     sch = SemanticScholar(api_key=api_key)
-    paper_ids = set()
+    paper_ids = {
+        item["paper_id"]
+        for item in metadata
+        if (save_dir / (item["file_name"] + ".pdf")).exists()
+    }
 
     # open metadata file in append mode once, write as we go
     with open(metadata_path, "a", encoding="utf-8") as metadata_file:
-
         for material in materials_list:
             search_query = f'"{material}" concrete'
 
@@ -125,15 +171,17 @@ def download_s2_papers(api_key, materials_list, paper_count_per_material,
                 try:
                     results = sch.search_paper(
                         query=search_query,
-                        publication_types=['JournalArticle'],
+                        publication_types=["JournalArticle"],
                         open_access_pdf=True,
                         year="2020-",
                     )
                     break
                 except Exception as e:
                     wait = 5 * (attempt + 1)
-                    print(f"search_paper failed for '{search_query}' "
-                        f"(attempt {attempt+1}/5): {e} — retrying in {wait}s")
+                    print(
+                        f"search_paper failed for '{search_query}' "
+                        f"(attempt {attempt + 1}/5): {e} — retrying in {wait}s"
+                    )
                     time.sleep(wait)
 
             if results is None:
@@ -152,9 +200,13 @@ def download_s2_papers(api_key, materials_list, paper_count_per_material,
                 except Exception as e:
                     pagination_retries += 1
                     if pagination_retries > 5:
-                        print(f"Giving up pagination for '{search_query}' after repeated errors: {e}")
+                        print(
+                            f"Giving up pagination for '{search_query}' after repeated errors: {e}"
+                        )
                         break
-                    print(f" API error mid-pagination for '{search_query}': {e} — retrying in 5s")
+                    print(
+                        f" API error mid-pagination for '{search_query}': {e} — retrying in 5s"
+                    )
                     time.sleep(5)
                     continue
 
@@ -172,29 +224,28 @@ def download_s2_papers(api_key, materials_list, paper_count_per_material,
                     continue
 
                 if paper_id not in paper_ids:
-                    if license == "CCBY" and is_relevant_paper(result["title"], result["abstract"]):
+                    if license == "CCBY" and is_relevant_paper(
+                        result["title"], result["abstract"]
+                    ):
                         file_name = create_file_name(result)
                         pdf_path = save_dir / f"{file_name}.pdf"
 
-                        if not pdf_url:
+                        if not pdf_url or not pdf_url.startswith("https://"):
                             continue
 
                         try:
-                            response = requests.get(pdf_url, headers=headers, timeout=60)
+                            response = requests.get(
+                                pdf_url, headers=headers, timeout=60
+                            )
                             response.raise_for_status()
-                        except (SSLError, ConnectionError):
-                            try:
-                                response = requests.get(pdf_url, headers=headers, timeout=60, verify=False)
-                                response.raise_for_status()
-                            except Exception as e:
-                                print(f"Skip {file_name}: retry failed - {e}")
-                                continue
-                        except (HTTPError, Timeout) as e:
+                        except (SSLError, ConnectionError, HTTPError, Timeout) as e:
                             print(f"Skip {file_name}: {e}")
                             continue
 
                         try:
-                            content_type = response.headers.get("content-type", "").lower()
+                            content_type = response.headers.get(
+                                "content-type", ""
+                            ).lower()
                             if "pdf" in content_type or response.content[:4] == b"%PDF":
                                 with open(pdf_path, "wb") as f:
                                     f.write(response.content)
@@ -205,25 +256,33 @@ def download_s2_papers(api_key, materials_list, paper_count_per_material,
 
                                 record = {
                                     "paper_id": paper_id,
-                                    "doi": result["externalIds"].get("DOI"),
+                                    "license": license,
+                                    "source_pdf": pdf_url,
+                                    "doi": (result["externalIds"] or {}).get("DOI"),
                                     "title": paper_title,
                                     "authors": [a["name"] for a in result["authors"]],
                                     "year": result["year"],
                                     "venue": result["venue"],
-                                    "journalName": result["journal"].get("name"),
+                                    "journalName": (result["journal"] or {}).get(
+                                        "name"
+                                    ),
                                     "publicationDate": result["publicationDate"],
                                     "isOpenAccess": result["isOpenAccess"],
                                     "url": result["url"],
                                     "citationCount": result["citationCount"],
                                     "abstract": result["abstract"],
                                     "retrieved_for": material,
-                                    "time_downloaded": datetime.now().strftime("%B %d, %Y at %I:%M %p"),
-                                    "file_name": file_name
+                                    "time_downloaded": datetime.now().strftime(
+                                        "%B %d, %Y at %I:%M %p"
+                                    ),
+                                    "file_name": file_name,
                                 }
                                 metadata.append(record)
 
                                 # --- FIX 2: write metadata immediately, don't wait till the end ---
-                                metadata_file.write(json.dumps(record, ensure_ascii=False) + "\n")
+                                metadata_file.write(
+                                    json.dumps(record, ensure_ascii=False) + "\n"
+                                )
                                 metadata_file.flush()
                             else:
                                 print(f"Skip {file_name}: not a PDF")
@@ -234,7 +293,7 @@ def download_s2_papers(api_key, materials_list, paper_count_per_material,
                 if saved_downloads_count == paper_count_per_material:
                     break
 
-            time.sleep(2) 
+            time.sleep(2)
 
     return metadata
 
@@ -248,7 +307,9 @@ def docling_paper_converter():
     pipeline_options.generate_picture_images = False
 
     converter = DocumentConverter(
-        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
+        format_options={
+            InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)
+        }
     )
     return converter
 
@@ -261,11 +322,11 @@ def convert_paper_to_markdown(converter, paper_path):
 
 def clean_markdown(text):
     """Clean Docling extracted Markdown."""
-    text = re.sub(r'<!-- image -->', '', text)
-    text = re.sub(r'<!-- formula-not-decoded -->', '', text)
-    text = re.sub(r'\n\s*\n', '\n\n', text)
+    text = re.sub(r"<!-- image -->", "", text)
+    text = re.sub(r"<!-- formula-not-decoded -->", "", text)
+    text = re.sub(r"\n\s*\n", "\n\n", text)
     text = text.strip()
-    text = re.sub(r' +', ' ', text)
+    text = re.sub(r" +", " ", text)
     text = html.unescape(text)
     return text
 
@@ -275,7 +336,7 @@ def get_headers(text):
     Find all Markdown headers in the text.
     Returns a list of (title, position, level).
     """
-    pattern = r'^(#{1,6})\s+(.+?)$'
+    pattern = r"^(#{1,6})\s+(.+?)$"
     headers = []
 
     for match in re.finditer(pattern, text, re.MULTILINE):
@@ -293,13 +354,22 @@ def find_sections(headers, section):
 
     SECTION_PATTERNS = {
         "methodology": [
-            "method", "methodology", "materials and methods", "materials & methods",
-            "experimental program", "experimental procedure", "materials"
+            "method",
+            "methodology",
+            "materials and methods",
+            "materials & methods",
+            "experimental program",
+            "experimental procedure",
+            "materials",
         ],
         "results_discussion": [
-            "results", "discussion", "result and discussion",
-            "results and discussion", "results & discussion",
-            "results and analysis", "results & analysis"
+            "results",
+            "discussion",
+            "result and discussion",
+            "results and discussion",
+            "results & discussion",
+            "results and analysis",
+            "results & analysis",
         ],
     }
 
@@ -335,6 +405,7 @@ def find_sections(headers, section):
 
     return None
 
+
 def find_references(headers):
     """Find the first References header position."""
     ref_keywords = ["references", "bibliography", "works cited", "literature cited"]
@@ -348,16 +419,16 @@ def find_references(headers):
 
 def align_to_paragraph(text, start_pos, end_pos=None):
     """Align start and end positions to paragraph boundaries."""
-    if start_pos <= 0: # Align Start
+    if start_pos <= 0:  # Align Start
         aligned_start = 0
     else:
         search_start = max(0, start_pos - 5000)
-        last_break = text.rfind('\n\n', search_start, start_pos)
+        last_break = text.rfind("\n\n", search_start, start_pos)
 
         if last_break != -1:
             aligned_start = last_break + 2
         else:
-            last_break = text.rfind('\n', search_start, start_pos)
+            last_break = text.rfind("\n", search_start, start_pos)
             if last_break != -1:
                 aligned_start = last_break + 1
             else:
@@ -367,12 +438,12 @@ def align_to_paragraph(text, start_pos, end_pos=None):
     if end_pos is None or end_pos >= len(text):
         aligned_end = len(text)
     else:
-        next_break = text.find('\n\n', end_pos)
+        next_break = text.find("\n\n", end_pos)
 
         if next_break != -1:
             aligned_end = next_break
         else:
-            next_break = text.find('\n', end_pos)
+            next_break = text.find("\n", end_pos)
             if next_break != -1:
                 aligned_end = next_break
             else:
@@ -388,6 +459,7 @@ def extract_fallback(md_text, headers, conclusion_pos, references_pos=None):
     - If conclusion doesn't exist: take ~15,000 chars from middle of paper.
     Always aligns to paragraph boundaries and stops before references.
     """
+
     # Helper to get safe end (never pass references)
     def safe_end(end):
         if references_pos is not None:
@@ -427,6 +499,7 @@ def extract_fallback(md_text, headers, conclusion_pos, references_pos=None):
     end = safe_end(end)
     return md_text[start:end]
 
+
 def extract_section(md_text, headers, section_to_extract):
     """
     Extract a specific section from the Markdown text.
@@ -435,11 +508,13 @@ def extract_section(md_text, headers, section_to_extract):
     methodology_result = find_sections(headers, "methodology")
     results_discussion_result = find_sections(headers, "results_discussion")
     conclusion_result = find_sections(headers, "conclusion")
-    
+
     references_pos = find_references(headers)
 
     methodology_pos = methodology_result[1] if methodology_result else None
-    results_discussion_pos = results_discussion_result[1] if results_discussion_result else None
+    results_discussion_pos = (
+        results_discussion_result[1] if results_discussion_result else None
+    )
     conclusion_pos = conclusion_result[1] if conclusion_result else None
 
     # Helper to get the end boundary (stop before references if they exist)
@@ -454,14 +529,17 @@ def extract_section(md_text, headers, section_to_extract):
         elif conclusion_pos is not None:
             end_pos = conclusion_pos
         else:
-            end_pos = get_end_boundary(len(md_text)) 
+            end_pos = get_end_boundary(len(md_text))
         return md_text[methodology_pos:end_pos]
 
-    elif section_to_extract == "results_discussion" and results_discussion_pos is not None:
+    elif (
+        section_to_extract == "results_discussion"
+        and results_discussion_pos is not None
+    ):
         if conclusion_pos is not None:
             end_pos = conclusion_pos
         else:
-            end_pos = get_end_boundary(len(md_text))  
+            end_pos = get_end_boundary(len(md_text))
         return md_text[results_discussion_pos:end_pos]
 
     elif section_to_extract == "conclusion" and conclusion_pos is not None:
@@ -472,7 +550,7 @@ def extract_section(md_text, headers, section_to_extract):
 
     elif section_to_extract in ["methodology", "results_discussion", "conclusion"]:
         # Fallback: ensure the fallback doesn't include references
-        return extract_fallback(md_text, headers, conclusion_pos, references_pos)  
+        return extract_fallback(md_text, headers, conclusion_pos, references_pos)
 
     else:
         return None
@@ -486,7 +564,7 @@ def count_tokens(paragraph, tokenizer):
 def chunk_papers(md_text, tokenizer, section, max_tokens=450):
     """
     Chunk paper Markdown by paragraphs.
-    Keeps chunks within 450 tokens except for large tables.
+    Keeps chunks within 450 tokens except for individually oversized paragraphs.
     """
     paper_headers = get_headers(md_text)
     extracted_section = extract_section(md_text, paper_headers, section)
@@ -494,41 +572,14 @@ def chunk_papers(md_text, tokenizer, section, max_tokens=450):
     if not extracted_section:
         return []
 
-    paragraphs = extracted_section.split("\n\n")
+    from paragraphs import pack_paragraphs
 
-    chunks = []
-    current_chunks = []
-    token_counts = 0
-
-    for paragraph in paragraphs:
-        if not paragraph.strip():
-            continue
-
-        paragraph_tokens = count_tokens(paragraph, tokenizer)
-
-        if paragraph_tokens >= max_tokens:
-            chunks.append(paragraph)
-            continue
-
-        token_counts += paragraph_tokens
-        if token_counts < max_tokens:
-            current_chunks.append(paragraph)
-            continue
-        else:
-            current_chunk_texts = "\n\n".join(current_chunks)
-            chunks.append(current_chunk_texts)
-            current_chunks = []
-            token_counts = 0
-            current_chunks.append(paragraph)
-
-    if current_chunks:
-        chunks.append("\n\n".join(current_chunks))
-
-    return chunks
+    return pack_paragraphs(extracted_section, tokenizer, max_tokens)
 
 
-def get_chunk_metadata(chunk_text, chunk_idx, section_name,
-                       metadata_lookup, file_name, tokenizer):
+def get_chunk_metadata(
+    chunk_text, chunk_idx, section_name, metadata_lookup, file_name, tokenizer
+):
     """Get metadata for a single chunk."""
     chunk_meta = metadata_lookup.get(file_name)
     if not chunk_meta:
@@ -549,8 +600,15 @@ def get_chunk_metadata(chunk_text, chunk_idx, section_name,
     }
 
 
-def process_paper_pipeline(api_key, materials_list, paper_count_per_material,
-                           downloaded_paper_dir, metadata_path, tokenizer, chunk_path):
+def process_paper_pipeline(
+    api_key,
+    materials_list,
+    paper_count_per_material,
+    downloaded_paper_dir,
+    metadata_path,
+    tokenizer,
+    chunk_path,
+):
     """Main pipeline: download papers, extract, chunk, and save."""
     # Download papers & get metadata
     metadata = download_s2_papers(
@@ -558,17 +616,19 @@ def process_paper_pipeline(api_key, materials_list, paper_count_per_material,
         materials_list=materials_list,
         paper_count_per_material=paper_count_per_material,
         save_dir=downloaded_paper_dir,
-        metadata_path=metadata_path
+        metadata_path=metadata_path,
     )
 
     # metadata lookup once
     metadata_lookup = {meta["file_name"]: meta for meta in metadata}
 
-    downloaded_paper_list = list(downloaded_paper_dir.glob("*.pdf"))
+    downloaded_paper_list = sorted(downloaded_paper_dir.glob("*.pdf"))
 
     # Docling converter (created once)
     converter = docling_paper_converter()
 
+    temporary = chunk_path.with_suffix(".tmp")
+    temporary.write_text("", encoding="utf-8")
     for downloaded_paper in downloaded_paper_list:
         downloaded_paper_file_name = downloaded_paper.stem
 
@@ -581,79 +641,130 @@ def process_paper_pipeline(api_key, materials_list, paper_count_per_material,
 
             for section_name in section_names:
                 paper_chunks = chunk_papers(
-                    md_text_clean,
-                    tokenizer,
-                    section=section_name,
-                    max_tokens=450
+                    md_text_clean, tokenizer, section=section_name, max_tokens=450
                 )
 
                 # Write each chunk immediately (append mode)
-                with open(chunk_path, "a") as f:
+                with open(temporary, "a", encoding="utf-8") as f:
                     for idx, chunk_text in enumerate(paper_chunks):
                         chunk_metadata = get_chunk_metadata(
-                            chunk_text, idx + 1, section_name,
-                            metadata_lookup, downloaded_paper_file_name, tokenizer
+                            chunk_text,
+                            idx + 1,
+                            section_name,
+                            metadata_lookup,
+                            downloaded_paper_file_name,
+                            tokenizer,
                         )
                         if chunk_metadata:
-                            f.write(json.dumps(chunk_metadata, ensure_ascii=False) + "\n")
+                            f.write(
+                                json.dumps(chunk_metadata, ensure_ascii=False) + "\n"
+                            )
 
         except Exception as e:
-               print(f"Skip {downloaded_paper.name}: {e}")
-               continue
+            print(f"Skip {downloaded_paper.name}: {e}")
+            continue
 
+    if not temporary.stat().st_size:
+        raise RuntimeError("No chunks extracted. Existing output retained.")
+    temporary.replace(chunk_path)
     # Count total number of processed chunks
-    with open(chunk_path, "r") as f:
+    with open(chunk_path, "r", encoding="utf-8") as f:
         saved_chunks_total = f.readlines()
-    
+
     print(f" Downloaded: {len(downloaded_paper_list)} papers")
     print(f" Metadata saved to: {metadata_path}")
     print(f" Total chunks saved: {len(saved_chunks_total)}")
     print(f" Chunks saved to: {chunk_path}")
 
 
-
 # RUN PIPELINE
 if __name__ == "__main__":
     # Create necessary file paths
-    DATA_DIR = Path("data")
+    DATA_DIR = Path(__file__).resolve().parents[1] / "data"
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
     PAPER_DIR = DATA_DIR / "papers"
     PAPER_DIR.mkdir(parents=True, exist_ok=True)
 
-
     METADATA_PATH = DATA_DIR / "downloaded_paper_metadata.jsonl"
     CHUNK_PATH = DATA_DIR / "chunks.jsonl"
 
-    # Materials list 
+    # Materials list
     MATERIALS = [
         # Industrial by-products
-        ("fly ash", "ground granulated blast furnace slag", "silica fume", "steel slag",
-        "copper slag", "metakaolin", "calcined clay", "volcanic ash", "glass powder"),
-
+        (
+            "fly ash",
+            "ground granulated blast furnace slag",
+            "silica fume",
+            "steel slag",
+            "copper slag",
+            "metakaolin",
+            "calcined clay",
+            "volcanic ash",
+            "glass powder",
+        ),
         # Agricultural waste ashes
-        ("rice husk ash", "rice straw ash", "palm oil fuel ash", "oil palm fibre ash",
-        "sugarcane bagasse ash", "coconut shell ash", "palm kernel shell ash",
-        "cassava peel ash", "corn cob ash", "corn stalk ash", "groundnut shell ash",
-        "bamboo leaf ash", "bamboo ash", "sawdust ash", "wood ash", "eggshell powder",
-        "plantain peel ash", "banana leaf ash", "bean pod ash", "cocoa pod ash",
-        "cocoa shell ash", "cotton stalk ash", "wheat straw ash"),
-
+        (
+            "rice husk ash",
+            "rice straw ash",
+            "palm oil fuel ash",
+            "oil palm fibre ash",
+            "sugarcane bagasse ash",
+            "coconut shell ash",
+            "palm kernel shell ash",
+            "cassava peel ash",
+            "corn cob ash",
+            "corn stalk ash",
+            "groundnut shell ash",
+            "bamboo leaf ash",
+            "bamboo ash",
+            "sawdust ash",
+            "wood ash",
+            "eggshell powder",
+            "plantain peel ash",
+            "banana leaf ash",
+            "bean pod ash",
+            "cocoa pod ash",
+            "cocoa shell ash",
+            "cotton stalk ash",
+            "wheat straw ash",
+        ),
         # Alternative / waste aggregates
-        ("palm kernel shell", "coconut shell", "recycled concrete aggregate",
-        "recycled brick aggregate", "recycled ceramic aggregate",
-        "recycled glass aggregate", "waste tyre aggregate", "rubber aggregate",
-        "recycled plastic aggregate"),
-
+        (
+            "palm kernel shell",
+            "coconut shell",
+            "recycled concrete aggregate",
+            "recycled brick aggregate",
+            "recycled ceramic aggregate",
+            "recycled glass aggregate",
+            "waste tyre aggregate",
+            "rubber aggregate",
+            "recycled plastic aggregate",
+        ),
         # Alternative natural / waste fibres
-        ("coconut fibre", "coir fibre", "palm fibre", "sisal fibre", "jute fibre",
-        "hemp fibre", "kenaf fibre", "bamboo fibre", "sugarcane bagasse fibre",
-        "waste textile fibre"),
-
+        (
+            "coconut fibre",
+            "coir fibre",
+            "palm fibre",
+            "sisal fibre",
+            "jute fibre",
+            "hemp fibre",
+            "kenaf fibre",
+            "bamboo fibre",
+            "sugarcane bagasse fibre",
+            "waste textile fibre",
+        ),
         # Other recycled / waste-derived materials
-        ("ceramic waste powder", "waste ceramic powder", "marble dust",
-        "granite powder", "quarry dust", "red mud", "paper sludge ash",
-        "waste paper ash"),
+        (
+            "ceramic waste powder",
+            "waste ceramic powder",
+            "marble dust",
+            "granite powder",
+            "quarry dust",
+            "red mud",
+            "paper sludge ash",
+            "waste paper ash",
+        ),
     ]
 
     MATERIALS_FLAT = [item for group in MATERIALS for item in group]
@@ -664,9 +775,9 @@ if __name__ == "__main__":
     process_paper_pipeline(
         api_key=S2_API_KEY,
         materials_list=MATERIALS_FLAT,
-        paper_count_per_material=5, 
+        paper_count_per_material=5,
         downloaded_paper_dir=PAPER_DIR,
         metadata_path=METADATA_PATH,
         tokenizer=GPT_TOKENIZER,
-        chunk_path=CHUNK_PATH
+        chunk_path=CHUNK_PATH,
     )

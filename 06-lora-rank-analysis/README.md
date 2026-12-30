@@ -1,86 +1,27 @@
-# LoRA Rank Analysis 
+# 06 · How much LoRA rank was useful?
 
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
-[![Unsloth](https://img.shields.io/badge/🤗%20Unsloth-LoRA-orange)](https://github.com/unslothai/unsloth)
-[![Comet ML](https://img.shields.io/badge/Comet%20ML-Experiment%20Tracking-purple)](https://www.comet.com)
+Four Qwen2.5-1.5B runs used a 4-bit base, three epochs, a learning rate of 0.0002 and alpha equal to rank. The historical filtering pass retained 703 arXiv QA pairs. Validation used 50 rows.
 
-> LoRA rank analysis on Qwen2.5‑1.5B using filtered 703 Q&A pairs from ArXiv ML abstracts. Evaluated ranks 8, 16, 32, 64 to find the inflection point.
+| Rank | Best validation loss | Legacy perplexity | Peak allocated GiB | Minutes |
+|---:|---:|---:|---:|---:|
+| 8 | 1.8355 | 6.21 | 1.88 | 8.38 |
+| 16 | 1.8085 | 6.17 | 2.42 | 8.35 |
+| 32 | 1.8101 | 6.17 | 2.96 | 8.57 |
+| 64 | 1.8303 | 6.30 | 3.71 | 9.27 |
 
-## Overview
+**Rank 16** was a reasonable choice for these runs. It tied rank 32 at the displayed perplexity precision and used 0.54 GiB less memory. Rank 8 used the least memory. One run per rank provides no estimate of seed variability.
 
-Performance of Supervised Fine‑Tuning (SFT) with LoRA depends largely on the rank (`r`) of the adapter matrices. Higher rank gives more capacity but there is the risk of overfitting, especially on small datasets. This project sweeps LoRA ranks (8, 16, 32, 64) on a 1.5B model to identify the inflection point where increasing rank stops improving perplexity. All other hyperparameters are fixed (learning rate 2e‑4, 3 epochs, filtered 703‑pair dataset).
+The original notes report 6.2/16 for ten manually reviewed rank-16 outputs. No item-level score sheet is available here. The dataset differs from [module 05](../05-sft-experiment/), so differences across modules cannot be attributed to rank alone.
 
-**Key components:**
-- `scripts/main.py` – main script that loops over ranks, trains, logs to Comet ML and computes perplexity.
-- `tests/test_env.py` – pre‑training environment validation.
-- `config/baseline_eval_config.json` – locked hyperparameters 
-- `eval/qualitative_rubric.md` – locked rubric for evaluating the best‑performing rank (reused from Week 5).
+## Run from this directory
 
-## Key Decisions
-
-- **Rank values** – r=8, 16, 32, 64 
-- **Model** – Qwen2.5‑1.5B (fits T4 & trains fast).
-- **Dataset** – filtered 703 pairs (removed pairs with author/study references in original data for cleaner signal).
-- **Learning rate** – fixed at 2e‑4 
-- **Epochs** – 3
-- **Checkpointing** – every 50 steps; `load_best_model_at_end=True`.
-- **Packing disabled** – each example is a separate conversation to avoid cross‑contamination.
-
-For the full design rationale (failure modes, production boundaries, hypothesis), see **[DESIGN.md](./DESIGN.md)**.
-
-## Results
-
-| Rank | Best Eval Loss | Perplexity | Peak Memory (GB) | Training Time (min) |
-|------|----------------|------------|------------------|---------------------|
-| 8    | 1.8355         | 6.21       | 1.88             | 8.38                |
-| 16   | **1.8085**     | **6.17**   | 2.42             | 8.35                |
-| 32   | 1.8101         | 6.17       | 2.96             | 8.57                |
-| 64   | 1.8303         | 6.30       | 3.71             | 9.27                |
-
-### Inflection Point
-
-**r=16** is the optimal rank. Perplexity drops from 6.21 (r=8) to 6.17 (r=16), flattens at r=32 (6.17), and increases at r=64 (6.30). Higher ranks consume significantly more memory with no quality gain.
-
-*My hypothesis was that r=8 would win, based on the assumption that the small dataset (703 pairs) would make higher ranks prone to overfitting. The actual result showed that r=16 performed better, with r=8 performing worse — suggesting that r=8 lacked the capacity to fully capture data patterns.*
-
-### Qualitative Evaluation (r=16)
-
-The best‑performing rank (r=16) was evaluated on 10 held‑out examples using the locked rubric. The average total score was **6.2/16**, similar with Week 5 results (6.4/16). This confirms that the abstract‑only dataset remains the primary bottleneck for factual correctness and groundedness.
-
-## Qualitative Rubric (locked)
-
-Four dimensions scored 1–4:
-- **Factual correctness** – Is the answer factually accurate?
-- **Relevance** – Does it answer the exact question?
-- **Fluency** – Is the text coherent and natural?
-- **Groundedness** – Are claims traceable to ML content?
-
-See [`eval/qualitative_rubric.md`](eval/qualitative_rubric.md) for full level definitions.
-
-## Project Structure
-
+```bash
+uv sync --locked
+uv run python scripts/main.py
 ```
-week-06-lora-rank-analysis/
-├── config/
-│   └── baseline_eval_config.json          # locked hyperparameters (reused from Week 5)
-├── eval/
-│   └── qualitative_rubric.md              # locked rubric (reused from Week 5)
-├── scripts/
-│   └── main.py                             # main training script
-├── tests/
-│   ├── test_env.py                # environment validation
-├── outputs/                               # generated during run (not committed)
-│   ├── rank-8/
-│   │   └── final/                         # saved model + adapter
-│   ├── rank-16/
-│   │   └── final/
-│   ├── rank-32/
-│   │   └── final/
-│   └── rank-64/
-│       └── final/
-├── DESIGN.md                              # design document
-├── POSTMORTEM.md                          # post-experiment analysis
-├── README.md                              # project overview and results
-├── pyproject.toml                         # dependencies and project metadata
-└── uv.lock                                # pinned dependencies (if using uv)
-```
+
+This launches four GPU runs. It needs access to the configured Hugging Face dataset and model. COMET_API_KEY enables tracking. Each rank saves its adapter under `outputs/rank-<rank>/final`.
+
+The [script](scripts/main.py) now matches filter words case-insensitively, so retained counts can change. It groups papers when IDs exist. Historical row splits cannot establish paper independence. Legacy perplexity averaged example losses equally. The [revised metric](../shared/src/shared/evaluation.py) weights predicted tokens across the whole chat. Keep the two series separate.
+
+[Configuration](config/baseline_eval_config.json) · [Rubric](eval/qualitative_rubric.md) · [Design](DESIGN.md) · [Retrospective](POSTMORTEM.md)

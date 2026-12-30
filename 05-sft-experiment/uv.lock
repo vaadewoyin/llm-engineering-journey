@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -935,7 +935,7 @@ name = "mlx"
 version = "0.31.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "mlx-metal", marker = "sys_platform == 'darwin'" },
+    { name = "mlx-metal" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/47/5f33906cb03d6a378a697cd2d2641a26b37dea17ee3d9124d7e39e8eca01/mlx-0.31.2-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:e5067aaf2be1f3d7bba5be52348775804f111173c1ed04639618fd713b1a530f", size = 584863, upload-time = "2026-04-22T03:14:38.211Z" },
@@ -975,7 +975,7 @@ version = "0.31.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jinja2" },
-    { name = "mlx", marker = "sys_platform == 'darwin'" },
+    { name = "mlx" },
     { name = "numpy" },
     { name = "protobuf" },
     { name = "pyyaml" },
@@ -1872,6 +1872,15 @@ wheels = [
 ]
 
 [[package]]
+name = "python-dotenv"
+version = "1.2.5"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/82/6c/4ad2b1fd498588b670e69dede1e18e9e12674789105b7bf0e373abbd06f2/python_dotenv-1.2.5.tar.gz", hash = "sha256:1167a9181eac99aaee333b23145ef2c9c4f616bb079738aa7f4ccd2bbcaac245", size = 73214, upload-time = "2026-12-26T03:55:13.294Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d8/a4/fcf237989bf55cbec89815d0520bc804748ff216537b905b8bc1efa902b6/python_dotenv-1.2.5-py3-none-any.whl", hash = "sha256:073c49d7fb901a4825ab4a42bb8c4b18e1a13b7b920344888a6f40dc1f9ae300", size = 25450, upload-time = "2026-12-26T03:55:11.797Z" },
+]
+
+[[package]]
 name = "pyyaml"
 version = "6.0.3"
 source = { registry = "https://pypi.org/simple" }
@@ -2292,6 +2301,21 @@ wheels = [
 ]
 
 [[package]]
+name = "shared"
+version = "0.1.0"
+source = { editable = "../shared" }
+dependencies = [
+    { name = "datasets" },
+    { name = "torch" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "datasets" },
+    { name = "torch" },
+]
+
+[[package]]
 name = "shellingham"
 version = "1.5.4"
 source = { registry = "https://pypi.org/simple" }
@@ -2696,15 +2720,14 @@ dependencies = [
     { name = "tqdm" },
     { name = "transformers" },
     { name = "triton", marker = "'linux' in sys_platform" },
-    { name = "triton-windows", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32') or (platform_machine == 'x86_64' and sys_platform == 'win32')" },
+    { name = "triton-windows", marker = "(platform_machine == 'AMD64' or platform_machine == 'x86_64') and sys_platform == 'win32'" },
     { name = "trl" },
     { name = "typer" },
     { name = "tyro" },
     { name = "unsloth-zoo" },
     { name = "wheel" },
-    { name = "xformers", marker = "(platform_machine == 'AMD64' and 'linux' in sys_platform) or (platform_machine == 'x86_64' and 'linux' in sys_platform) or (platform_machine == 'AMD64' and sys_platform == 'win32') or (platform_machine == 'x86_64' and sys_platform == 'win32')" },
+    { name = "xformers", marker = "(platform_machine == 'AMD64' or platform_machine == 'x86_64') and (sys_platform == 'win32' or 'linux' in sys_platform)" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/73/1a/c28689a7d87247c9f8630de9e391a0c2e4fd70ab406bc2a13733087b86f1/unsloth-2026.6.8.tar.gz", hash = "sha256:3d944b58d566ee8f6cd07841aa66d52d6046aab091ca546ecdfd24c7efc4a051", size = 78256462, upload-time = "2026-06-18T17:45:41.751Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ed/58/3cf514b14823d352555ff0955e7d88f1a17383d3bf6ad842b70c7ace447c/unsloth-2026.6.8-py3-none-any.whl", hash = "sha256:bc4daf2c44f1452559f3e593d3ae67baa0803b3057e25787a394135315917a9c", size = 73817065, upload-time = "2026-06-18T17:45:37.332Z" },
 ]
@@ -2777,7 +2800,9 @@ dependencies = [
     { name = "comet-ml" },
     { name = "datasets" },
     { name = "huggingface-hub" },
+    { name = "python-dotenv" },
     { name = "requests" },
+    { name = "shared" },
     { name = "torch" },
     { name = "transformers" },
     { name = "trl" },
@@ -2789,7 +2814,9 @@ requires-dist = [
     { name = "comet-ml", specifier = ">=3.58.3" },
     { name = "datasets", specifier = ">=4.3.0" },
     { name = "huggingface-hub", specifier = ">=1.18.0" },
+    { name = "python-dotenv" },
     { name = "requests", specifier = ">=2.34.2" },
+    { name = "shared", editable = "../shared" },
     { name = "torch", specifier = ">=2.4.0,<2.11.0" },
     { name = "transformers", specifier = ">=5.5.0" },
     { name = "trl", specifier = "==0.24.0" },

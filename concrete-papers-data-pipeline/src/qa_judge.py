@@ -7,6 +7,7 @@ borderline, or reject. Output is written as JSONL.
 
 # Env: must be set before vllm is imported
 import os
+
 os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
 
 # Imports
@@ -15,7 +16,7 @@ import re
 from itertools import islice
 
 from dotenv import load_dotenv
-from vllm import LLM, SamplingParams  
+from vllm import LLM, SamplingParams
 from transformers import AutoTokenizer
 import opik
 from opik import track
@@ -45,8 +46,7 @@ def extract_json_object(text):
 
     text = text.strip()
 
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text,
-                       flags=re.DOTALL | re.IGNORECASE)
+    fence = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
     if fence:
         text = fence.group(1).strip()
 
@@ -98,8 +98,8 @@ def create_qa_prompts(qa_pairs, tokenizer):
     for qa_pair in qa_pairs:
         qa = {
             "question": qa_pair["question"],
-            "answer":   qa_pair["answer"],
-            "text":     qa_pair["text"],
+            "answer": qa_pair["answer"],
+            "text": qa_pair["text"],
         }
         user_prompt = build_user_prompt(qa)
         messages = [
@@ -111,22 +111,23 @@ def create_qa_prompts(qa_pairs, tokenizer):
             tokenize=False,
             add_generation_prompt=True,
             add_special_tokens=True,
-            enable_thinking=False, 
+            enable_thinking=False,
         )
         prompts.append(prompt)
     return prompts
 
 
 # Generation
-@track(name=f"{JUDGE_CFG.project_name}-generate")
+@track(
+    capture_input=False, capture_output=False, name=f"{JUDGE_CFG.project_name}-generate"
+)
 def generate_batch(batch_prompts, llm, sampling_params):
     outputs = llm.generate(batch_prompts, sampling_params, use_tqdm=False)
     return [o.outputs[0].text for o in outputs]
 
 
 @track(capture_input=False, capture_output=False)
-def batch_qa_judging(qa_pairs, prompts, llm, cfg: JudgeConfig,
-                      checkpoint_every=5):
+def batch_qa_judging(qa_pairs, prompts, llm, cfg: JudgeConfig, checkpoint_every=5):
 
     bad_path = str(cfg.judged_pairs_path).replace(".jsonl", "_bad.jsonl")
     judged_count = 0
@@ -140,15 +141,16 @@ def batch_qa_judging(qa_pairs, prompts, llm, cfg: JudgeConfig,
 
     num_batches = (len(prompts) + cfg.batch_size - 1) // cfg.batch_size
 
-    with open(cfg.judged_pairs_path, "w", encoding="utf-8") as f_out, \
-         open(bad_path, "w", encoding="utf-8") as f_bad:
-
+    with (
+        open(cfg.judged_pairs_path, "w", encoding="utf-8") as f_out,
+        open(bad_path, "w", encoding="utf-8") as f_bad,
+    ):
         prompt_batches = chunked(prompts, cfg.batch_size)
         pair_batches = chunked(qa_pairs, cfg.batch_size)
 
         for batch_idx, (batch_prompts, batch_pairs) in enumerate(
-                zip(prompt_batches, pair_batches)):
-
+            zip(prompt_batches, pair_batches, strict=True)
+        ):
             try:
                 responses = generate_batch(
                     batch_prompts=batch_prompts,
@@ -156,17 +158,24 @@ def batch_qa_judging(qa_pairs, prompts, llm, cfg: JudgeConfig,
                     sampling_params=sampling_params,
                 )
             except Exception as e:
-                print(f"[batch {batch_idx}] generation failed: {e}")
-                continue
+                raise RuntimeError(
+                    f"Batch {batch_idx} failed. Output is incomplete."
+                ) from e
 
-            for response_text, qa_pair in zip(responses, batch_pairs):
+            for response_text, qa_pair in zip(responses, batch_pairs, strict=True):
                 parsed = extract_json_object(response_text)
                 if not parsed:
-                    f_bad.write(json.dumps({
-                        "global_id": qa_pair.get("global_id"),
-                        "chunk_id": qa_pair.get("chunk_id"),
-                        "raw_output": response_text,
-                    }, ensure_ascii=False) + "\n")
+                    f_bad.write(
+                        json.dumps(
+                            {
+                                "global_id": qa_pair.get("global_id"),
+                                "chunk_id": qa_pair.get("chunk_id"),
+                                "raw_output": response_text,
+                            },
+                            ensure_ascii=False,
+                        )
+                        + "\n"
+                    )
                     continue
 
                 for key in cfg.metadata_keys:
@@ -178,8 +187,10 @@ def batch_qa_judging(qa_pairs, prompts, llm, cfg: JudgeConfig,
             if (batch_idx + 1) % checkpoint_every == 0:
                 f_out.flush()
                 os.fsync(f_out.fileno())
-                print(f"[checkpoint] {batch_idx + 1}/{num_batches} batches, "
-                      f"{judged_count} judged")
+                print(
+                    f"[checkpoint] {batch_idx + 1}/{num_batches} batches, "
+                    f"{judged_count} judged"
+                )
 
     print(f"Done. {judged_count} judgments written to {cfg.judged_pairs_path}")
     if os.path.exists(bad_path) and os.path.getsize(bad_path) > 0:
@@ -193,9 +204,9 @@ def run_pipeline(cfg: JudgeConfig = JUDGE_CFG):
     if not api_key:
         raise RuntimeError("COMET_API_KEY not found in environment / .env")
 
+    os.environ["OPIK_PROJECT_NAME"] = cfg.project_name
     opik.configure(
         api_key=api_key,
-        project_name=cfg.project_name,
         use_local=False,
         workspace=cfg.workspace,
     )
@@ -207,9 +218,9 @@ def run_pipeline(cfg: JudgeConfig = JUDGE_CFG):
         dtype="auto",
         max_model_len=cfg.max_seq_length,
         gpu_memory_utilization=0.9,
-        limit_mm_per_prompt={"image": 0, "video": 0},  
-        max_num_seqs=192, 
-        trust_remote_code=True,
+        limit_mm_per_prompt={"image": 0, "video": 0},
+        max_num_seqs=192,
+        trust_remote_code=False,
     )
 
     qa_pairs = load_jsonl(cfg.qa_pairs_path)

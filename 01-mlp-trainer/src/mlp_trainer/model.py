@@ -4,7 +4,7 @@ import torch.nn as nn
 
 # Model definition
 class MLP(nn.Module):
-    def __init__(self, input_dim = 54, hidden_dim = [96, 64], output_dim = 7):
+    def __init__(self, input_dim=54, hidden_dim=(96, 64), output_dim=7):
         super().__init__()
         layers = []
         current_input_dim = input_dim
@@ -18,4 +18,3 @@ class MLP(nn.Module):
     def forward(self, x):
         x = self.mlp(x)
         return x
-

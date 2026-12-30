@@ -1,87 +1,22 @@
-# ArXiv ML Q&A Dataset
+# 04 · Synthetic questions from arXiv abstracts
 
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
-[![Hugging Face Datasets](https://img.shields.io/badge/🤗%20Datasets-951%20pairs-yellow)](https://huggingface.co/datasets/vaadewoyin/arxiv-ml-qa-dataset)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
-[![Transformers](https://img.shields.io/badge/🤗%20Transformers-unsloth-orange)](https://github.com/unslothai/unsloth)
+The original Kaggle experiment used a 4-bit Llama 3 8B Instruct model. Of 1,044 generated pairs, 951 passed the historical filter. That is an 8.9% rejection rate. Structural checks cannot establish factual accuracy. The [manual scores in module 05](../05-sft-experiment/scoring.md) show why this distinction matters.
 
-> A dataset of 951 high-quality Q&A pairs generated from ArXiv machine learning paper abstracts. 
-
-## Overview
-Fine-tuning language models require the use of high-quality dataset for optimal performance, this projects generates high quality Q&A pairs from ArXiv machine learning paper abstracts. 
-
-- `ArXiv API Scraper` — Fetches paper metadata (title, abstract, ID, category) using arXiv API 
-- `Cleaning Pipeline` — Deduplicates by paper ID, filters abstracts by word count (min 50 words, max 400), saves cleaned JSONL.
-- `Q&A Generator` — Uses Unsloth + Llama-3-8B-Instruct (4‑bit) on Kaggle to generate two synthetic Q&A pairs per abstract in ChatML format.
-- `Quality filter` — Validates ChatML structure, checks question (≥10 words) and answer (≥20 words) lengths, removes additional single-quote wrapping around message content, logs rejection rate via Comet ML.
-
-## Key Decisions
-- **Prompt strategy:** Synthetic, reasoning‑based Q&A generation – see [`configs/prompt.txt`](configs/prompt.txt).
-- A 4‑bit quantised Llama‑3‑8B‑Instruct model was used for the Q&A Generator to accommodate Kaggle GPU constraints.
-
-For the full design rationale — failure modes, limitations, and production boundaries (deterministic core, human inspection points, etc.) — see **[DESIGN.md](./DESIGN.md)**.
-
-### Sample Q&A pair 
-
-**Question:**  
-In comparison to Gemini 3.0 Pro and Claude Opus 4.5, what advantages does the GPT-5.2-powered reviewing agent bring to the table?
-
-**Answer:**  
-GPT-5.2 outperforms its counterparts because it exhibits better contextual understanding, allowing it to identify complex relationships between different aspects of a paper. Moreover, its capacity to learn from vast amounts of data enables it to recognize subtle patterns and nuances that might elude other AI reviewers.
-
-*(Stored in ChatML format: `{"messages": [{"role": "user", "content": "...", "role": "assistant", "content": "..."}]}`)*
-
-### Results
-Total raw pairs generated: 1044
-
-Valid pairs after filtering: 951
-
-Rejection rate: ~8.9%
-
-## Project structure
-```
-week-04-arxiv-qa-dataset/
-├── configs/
-│ ├── pipeline_config.json
-│ └── prompt.txt
-├── notebook/
-│ └── qa-generator.ipynb
-├── src/
-│ ├── init.py
-│ ├── scraper.py
-│ ├── cleaner.py
-│ ├── generator.py
-│ └── quality_filter.py
-├── tests/
-│ ├── test_cleaner.py
-│ └── test_quality_filter.py
-├── .env.example
-├── .gitignore
-├── .python-version
-├── DESIGN.md
-├── LICENSE
-├── POSTMORTEM.md
-├── README.md
-├── push_to_hub.py
-├── pyproject.toml
-└── uv.lock
-```
-
-## Known Limitations
-- No automated groundedness verification: Paper IDs were not stored alongside Q&A pairs, making it impossible to test that each answer was fully grounded in the corresponding abstracts.
-- No language filtering for non-English papers – The source abstracts are from arXiv cs.LG (mostly English). No language filtering was done, as non-English papers are rare.
-- Model quality variance – The generator uses a 4‑bit quantised Llama‑3‑8B‑Instruct model, which may occasionally hallucinate, produce malformed JSON, or answers that are too short.
-- Synthetic bias – The Q&A pairs reflect the style & knowledge of the model (Llama‑3‑8B‑Instruct model).
-
-## Usage
-
-To replicate the dataset generation, run the scripts in the following order:
+## Run from this directory
 
 ```bash
+uv sync --locked
 uv run python src/scraper.py
 uv run python src/cleaner.py
-# Generator requires a GPU (run on Kaggle, Colab, or local GPU) – see notebook/qa-generator.ipynb
+uv run --extra generation python src/generator.py
 uv run python src/quality_filter.py
 ```
 
-The final filtered Q&A pairs are saved to outputs/final/qa_pairs.jsonl.
+The scraper uses arXiv and the [configuration](configs/pipeline_config.json) specifies a 60-second request interval. The optional generation step requires a compatible CUDA environment and access to the configured model. Use the [CPU checks](../README.md#verification) for a quick test without either service.
+
+- The cleaner deduplicates paper IDs and accepts abstracts of 50–400 words.
+- The generator processes up to the first 1,000 cleaned papers, expects two user/assistant exchanges and records both together in a checkpoint keyed by paper ID. A repeat run retries skipped papers. Move the checkpoint and output together before changing the input snapshot, model or prompt.
+- The filter validates roles and text, preserves quotes and uses the configured minimums of 10 words each. Set COMET_API_KEY in the environment to log counts. Results go to `outputs/final/qa_pairs.jsonl`.
+- New records include `paper_id` for grouping. Older datasets may lack it. Publishing is a separate, explicit operation through [push_to_hub.py](push_to_hub.py) with a destination supplied via `--repo`.
+
+The [notebook](notebook/) and [design notes](DESIGN.md) preserve the earlier experiment. The revised prompt and parser may yield different acceptance counts.

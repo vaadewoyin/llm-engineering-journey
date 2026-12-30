@@ -1,5 +1,7 @@
 # DESIGN.md
 
+> Historical notes from the original experiment. See the [module README](README.md) for the reviewed implementation and [audit](../REVIEW.md) for interpretation.
+
 ## 1. Problem
 
 Fine-tuning has three common methods with different memory and quality trade-offs — full fine-tuning, LoRA, and QLoRA. This project sets out to determine which of these methods allows me to reliably train a small instruction-finetuned model on free hardware (Kaggle T4).

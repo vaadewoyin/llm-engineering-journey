@@ -1,5 +1,7 @@
 # DESIGN.md
 
+> Historical notes from the original experiment. See the [module README](README.md) for the reviewed implementation and [audit](../REVIEW.md) for interpretation.
+
 ## 1. Problem
 To find the inflection point where increasing LoRA rank parameter ceases to improve fine-tuning performance on the filtered 703‑pair dataset.
 

@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -1119,7 +1119,7 @@ name = "mlx"
 version = "0.31.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "mlx-metal", marker = "sys_platform == 'darwin'" },
+    { name = "mlx-metal" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c3/47/5f33906cb03d6a378a697cd2d2641a26b37dea17ee3d9124d7e39e8eca01/mlx-0.31.2-cp312-cp312-macosx_14_0_arm64.whl", hash = "sha256:e5067aaf2be1f3d7bba5be52348775804f111173c1ed04639618fd713b1a530f", size = 584863, upload-time = "2026-04-22T03:14:38.211Z" },
@@ -1159,7 +1159,7 @@ version = "0.31.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jinja2" },
-    { name = "mlx", marker = "sys_platform == 'darwin'" },
+    { name = "mlx" },
     { name = "numpy" },
     { name = "protobuf" },
     { name = "pyyaml" },
@@ -2645,6 +2645,21 @@ wheels = [
 ]
 
 [[package]]
+name = "shared"
+version = "0.1.0"
+source = { editable = "../shared" }
+dependencies = [
+    { name = "datasets" },
+    { name = "torch" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "datasets" },
+    { name = "torch" },
+]
+
+[[package]]
 name = "shellingham"
 version = "1.5.4"
 source = { registry = "https://pypi.org/simple" }
@@ -3192,15 +3207,14 @@ dependencies = [
     { name = "tqdm" },
     { name = "transformers" },
     { name = "triton", marker = "'linux' in sys_platform" },
-    { name = "triton-windows", marker = "(platform_machine == 'AMD64' and sys_platform == 'win32') or (platform_machine == 'x86_64' and sys_platform == 'win32')" },
+    { name = "triton-windows", marker = "(platform_machine == 'AMD64' or platform_machine == 'x86_64') and sys_platform == 'win32'" },
     { name = "trl" },
     { name = "typer" },
     { name = "tyro" },
     { name = "unsloth-zoo" },
     { name = "wheel" },
-    { name = "xformers", marker = "(platform_machine == 'AMD64' and 'linux' in sys_platform) or (platform_machine == 'x86_64' and 'linux' in sys_platform) or (platform_machine == 'AMD64' and sys_platform == 'win32') or (platform_machine == 'x86_64' and sys_platform == 'win32')" },
+    { name = "xformers", marker = "(platform_machine == 'AMD64' or platform_machine == 'x86_64') and (sys_platform == 'win32' or 'linux' in sys_platform)" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/73/1a/c28689a7d87247c9f8630de9e391a0c2e4fd70ab406bc2a13733087b86f1/unsloth-2026.6.8.tar.gz", hash = "sha256:3d944b58d566ee8f6cd07841aa66d52d6046aab091ca546ecdfd24c7efc4a051", size = 78256462, upload-time = "2026-06-18T17:45:41.751Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/ed/58/3cf514b14823d352555ff0955e7d88f1a17383d3bf6ad842b70c7ace447c/unsloth-2026.6.8-py3-none-any.whl", hash = "sha256:bc4daf2c44f1452559f3e593d3ae67baa0803b3057e25787a394135315917a9c", size = 73817065, upload-time = "2026-06-18T17:45:37.332Z" },
 ]
@@ -3369,6 +3383,8 @@ dependencies = [
     { name = "datasets" },
     { name = "huggingface-hub" },
     { name = "opik" },
+    { name = "python-dotenv" },
+    { name = "shared" },
     { name = "transformers" },
     { name = "trl" },
     { name = "unsloth" },
@@ -3380,6 +3396,8 @@ requires-dist = [
     { name = "datasets", specifier = ">=4.3.0,<4.4.0" },
     { name = "huggingface-hub", specifier = ">=1.15.0" },
     { name = "opik", specifier = ">=2.0.47" },
+    { name = "python-dotenv" },
+    { name = "shared", editable = "../shared" },
     { name = "transformers", specifier = ">=5.5.0" },
     { name = "trl", specifier = "==0.24.0" },
     { name = "unsloth", specifier = "==2026.6.8" },
