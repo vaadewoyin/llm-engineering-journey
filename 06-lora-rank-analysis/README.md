@@ -11,8 +11,8 @@
 Performance of Supervised Fine‑Tuning (SFT) with LoRA depends largely on the rank (`r`) of the adapter matrices. Higher rank gives more capacity but there is the risk of overfitting, especially on small datasets. This project sweeps LoRA ranks (8, 16, 32, 64) on a 1.5B model to identify the inflection point where increasing rank stops improving perplexity. All other hyperparameters are fixed (learning rate 2e‑4, 3 epochs, filtered 703‑pair dataset).
 
 **Key components:**
-- `main.py` – main script that loops over ranks, trains, logs to Comet ML and computes perplexity.
-- `tests/test_environment.py` – pre‑training environment validation.
+- `scripts/main.py` – main script that loops over ranks, trains, logs to Comet ML and computes perplexity.
+- `tests/test_env.py` – pre‑training environment validation.
 - `config/baseline_eval_config.json` – locked hyperparameters 
 - `eval/qualitative_rubric.md` – locked rubric for evaluating the best‑performing rank (reused from Week 5).
 
@@ -68,7 +68,7 @@ week-06-lora-rank-analysis/
 ├── scripts/
 │   └── main.py                             # main training script
 ├── tests/
-│   ├── test_environment.py                # environment validation
+│   ├── test_env.py                # environment validation
 ├── outputs/                               # generated during run (not committed)
 │   ├── rank-8/
 │   │   └── final/                         # saved model + adapter
