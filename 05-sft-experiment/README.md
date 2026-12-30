@@ -11,8 +11,8 @@
 Supervised Fine‑Tuning (SFT) teaches a base model how to respond in a structured way. This project fine‑tunes a small language model on ArXiv ML Q&A data to improve its ability to answer technical questions. The experiment compares two learning rates and evaluates the resulting models using perplexity and a manual qualitative rubric.
 
 **Key components:**
-- `main.py` – main training script using Unsloth + TRL SFTTrainer (LoRA, 4‑bit) + evaluation (perplexity answer generation)
-- `tests/test_environment.py` – pre‑training environment validation
+- `scripts/main.py` – main training script using Unsloth + TRL SFTTrainer (LoRA, 4‑bit) + evaluation (perplexity answer generation)
+- `tests/test_env.py` – pre‑training environment validation
 - `configs/baseline_eval_config.json` – locked hyperparameters
 - `eval/qualitative_rubric.md` – scoring sheet for manual evaluation
 
@@ -55,7 +55,7 @@ week-05-sft/
 ├── scripts/
 │   ├── main.py
 ├── tests/
-│   └── test_environment.py
+│   └── test_env.py
 ├── outputs/                 # checkpoints and final models
 ├── DESIGN.md
 ├── POSTMORTEM.md
