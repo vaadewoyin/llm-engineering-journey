@@ -2,7 +2,7 @@
 
 Seven experiments in model training, inference and evaluation. I started with a multilayer perceptron, built a transformer encoder in PyTorch, then studied how data quality and compute limits affect fine-tuning.
 
-**Status** · This series has ended. Module 08 marks the [stopping point](08-alignment-lab/). I’m now applying these lessons in [Concrete Evidence Engine](https://github.com/vaadewoyin/concrete-evidence-engine).
+The series concludes with [Module 07 · Fine-tuning efficiency](07-efficient-finetuning-analysis/). I’m applying what I learned in [Concrete Evidence Engine](https://github.com/vaadewoyin/concrete-evidence-engine).
 
 ## Three results worth inspecting
 
