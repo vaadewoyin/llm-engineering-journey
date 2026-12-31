@@ -2,7 +2,7 @@
 
 import os
 import json
-import math
+from shared.evaluation import compute_perplexity, split_dataset
 import random
 from pathlib import Path
 from dotenv import load_dotenv
@@ -23,7 +23,9 @@ def setup_comet():
 
 
 def load_baseline_config():
-    config_path = Path("configs/baseline_eval_config.json")
+    config_path = Path(__file__).resolve().parents[1] / Path(
+        "configs/baseline_eval_config.json"
+    )
     with open(config_path, "r") as f:
         config = json.load(f)
     return config
@@ -57,16 +59,16 @@ def prepare_datasets(tokenizer, config):
     # Dataset prep.
     dataset = load_dataset(config["data_hf_dataset_path"], split="train")
     # Dataset split
-    split_dataset = dataset.train_test_split(
-        test_size=config["data_eval_size"], seed=config["experiment_seed"]
-    )
-    train_dataset = split_dataset["train"]
-    eval_dataset = split_dataset["test"]
+    split = split_dataset(dataset, config)
+    train_dataset = split["train"]
+    eval_dataset = split["test"]
 
     # Build prompt
     def build_prompt(row):
         prompt = tokenizer.apply_chat_template(
-            row["messages"], tokenize=False, add_generation_prompt=False,
+            row["messages"],
+            tokenize=False,
+            add_generation_prompt=False,
         )
         return {"text": prompt}
 
@@ -78,21 +80,23 @@ def prepare_datasets(tokenizer, config):
 def create_trainer(model, tokenizer, train_dataset, eval_dataset, config):
     # SFTConfig – Training Configuration
     training_args = SFTConfig(
-        # Output & Logging 
+        # Output & Logging
         output_dir=config["logging_output_dir"],
-        report_to=[config["logging_report_to"]] if config["logging_report_to"] != "none" else [],
+        report_to=[config["logging_report_to"]]
+        if os.getenv("COMET_API_KEY") and config["logging_report_to"] != "none"
+        else [],
         run_name=config["logging_run_name"],
-        # Data Handling 
+        # Data Handling
         dataset_text_field="text",
         packing=config["data_packing"],
-        max_seq_length=config["data_max_seq_length"],
-        # Batch & Steps 
+        max_length=config["data_max_seq_length"],
+        # Batch & Steps
         per_device_train_batch_size=config["training_batch_size"],
         gradient_accumulation_steps=config["training_gradient_accumulation_steps"],
         warmup_steps=config["training_warmup_steps"],
         num_train_epochs=config["training_num_epochs"],
         # Optimization
-        learning_rate=config["training_learning_rates"][0],   #lr =1e-4
+        learning_rate=config["learning_rate"],
         optim=config["training_optimizer"],
         weight_decay=config["training_weight_decay"],
         lr_scheduler_type=config["training_lr_scheduler"],
@@ -100,9 +104,9 @@ def create_trainer(model, tokenizer, train_dataset, eval_dataset, config):
         # Mixed Precision
         fp16=not torch.cuda.is_bf16_supported(),
         bf16=torch.cuda.is_bf16_supported(),
-        # Logging & Saving Frequency 
+        # Logging & Saving Frequency
         logging_steps=config["logging_logging_steps"],
-        save_steps=config["logging_save_steps"],
+        save_steps=config["eval_steps"],
         # Evaluation & Checkpointing (from config)
         eval_strategy=config["eval_strategy"],
         eval_steps=config["eval_steps"],
@@ -120,42 +124,23 @@ def create_trainer(model, tokenizer, train_dataset, eval_dataset, config):
     # Trainer
     trainer = SFTTrainer(
         model=model,
-        tokenizer=tokenizer,
-        train_dataset=train_dataset,
-        eval_dataset=eval_dataset,
+        processing_class=tokenizer,
+        train_dataset=train_dataset.select_columns(["text"]),
+        eval_dataset=eval_dataset.select_columns(["text"]),
         args=training_args,
     )
     return trainer
 
 
-def compute_perplexity(model, tokenizer, eval_dataset, max_length=2048):
-    """Compute full‑sequence perplexity on the evaluation dataset."""
-    model.eval()
-    total_loss = 0.0
-    for example in eval_dataset:
-        text = example["text"]
-        inputs = tokenizer(
-            text,
-            return_tensors="pt",
-            truncation=True,
-            max_length=max_length,
-            padding=False,
-        ).to("cuda")
-        with torch.no_grad():
-            outputs = model(**inputs, labels=inputs["input_ids"])
-            total_loss += outputs.loss.item()
-    avg_loss = total_loss / len(eval_dataset)
-    # Why: perplexity computed over over entire seq.
-    # for simplication 
-    perplexity = math.exp(avg_loss)
-    return perplexity
-
-
-def generate_answers_for_scoring(model, tokenizer, eval_dataset, num_samples=10, seed=42):
+def generate_answers_for_scoring(
+    model, tokenizer, eval_dataset, num_samples=10, seed=42
+):
     # Why: scoring answers based on eval_rubic gives robust model performance estimation
     """Generate answers for qualitative scoring. Prints Q and A."""
-    random.seed(seed)
-    indices = random.sample(range(len(eval_dataset)), num_samples)
+    model.eval()
+    indices = random.Random(seed).sample(
+        range(len(eval_dataset)), min(num_samples, len(eval_dataset))
+    )
     for idx in indices:
         example = eval_dataset[idx]
         user_msg = example["messages"][0]["content"]
@@ -165,10 +150,14 @@ def generate_answers_for_scoring(model, tokenizer, eval_dataset, num_samples=10,
             tokenize=False,
             add_generation_prompt=True,
         )
-        inputs = tokenizer(prompt, return_tensors="pt").to("cuda")
+        inputs = tokenizer(prompt, return_tensors="pt", add_special_tokens=False).to(
+            model.device
+        )
         with torch.no_grad():
-            outputs = model.generate(**inputs, max_new_tokens=256, temperature=0.7, do_sample=False)
-        answer = tokenizer.decode(outputs[0], skip_special_tokens=True)[len(prompt):]
+            outputs = model.generate(**inputs, max_new_tokens=256, do_sample=False)
+        answer = tokenizer.decode(
+            outputs[0, inputs["input_ids"].size(1) :], skip_special_tokens=True
+        )
         print(f"\nQ{idx}: {user_msg}")
         print(f"A: {answer}")
         print("-" * 60)
@@ -176,7 +165,18 @@ def generate_answers_for_scoring(model, tokenizer, eval_dataset, num_samples=10,
 
 def main():
     setup_comet()
+    import argparse
+
     config = load_baseline_config()
+    parser = argparse.ArgumentParser()
+    rates = config["training_learning_rates"]
+    parser.add_argument("--lr", type=float, choices=rates, default=rates[0])
+    lr = parser.parse_args().lr
+    config["learning_rate"] = lr
+    config["logging_run_name"] = f"qwen-lora-lr-{lr:g}"
+    config["logging_output_dir"] = str(
+        Path(config["logging_output_dir"]) / config["logging_run_name"]
+    )
     model, tokenizer = load_model_and_lora(config)
     train_dataset, eval_dataset = prepare_datasets(tokenizer, config)
     trainer = create_trainer(model, tokenizer, train_dataset, eval_dataset, config)
@@ -191,8 +191,10 @@ def main():
     tokenizer.save_pretrained(config["logging_output_dir"])
 
     # Perplexity computed on eval dataset
-    ppl = compute_perplexity(model, tokenizer, eval_dataset)
-    print(f"Full‑sequence perplexity (50 eval samples): {ppl:.2f}")
+    ppl = compute_perplexity(
+        model, tokenizer, eval_dataset, config["data_max_seq_length"]
+    )
+    print(f"Token-weighted perplexity ({len(eval_dataset)} eval samples): {ppl:.2f}")
 
     # Log value in comet ml
     exp = comet_ml.get_running_experiment()

@@ -1,88 +1,52 @@
 # LLM Engineering Journey
 
-[![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
-[![GitHub last commit](https://img.shields.io/github/last-commit/vaadewoyin/llm-engineering-journey)](https://github.com/vaadewoyin/llm-engineering-journey)
+Seven experiments in model training, inference and evaluation. I started with a multilayer perceptron, built a transformer encoder in PyTorch, then studied how data quality and compute limits affect fine-tuning.
 
-> Hands-on LLM engineering from first principles to production.  
-> Built with PyTorch, Hugging Face, Unsloth, and modern LLMOps tools.
+**Status** · This series has ended. Module 08 marks the [stopping point](08-alignment-lab/). I’m now applying these lessons in [Concrete Evidence Engine](https://github.com/vaadewoyin/concrete-evidence-engine).
 
----
+## Three results worth inspecting
 
-## 📌 Overview
-
-This repository documents a structured, project-based journey into LLM engineering, focusing on:
-
-- **Foundations:** PyTorch training loops, attention mechanisms, and transformers from scratch.
-- **Fine-tuning:** Supervised fine-tuning, LoRA, QLoRA, and parameter-efficient training.
-- **Retrieval & Evaluation:** RAG pipelines, vector databases, hybrid search, reranking, and rigorous benchmarking.
-- **Agents & Production:** Agentic workflows, MCP, model serving, observability, CI/CD, and deployment.
-
-Each module has its own numbered folder containing implementations, experiments, evaluations, and technical documentation.
-
----
-
-## 📦 Supporting Artifacts
-
-| Artifact | Purpose |
-|---|---|
-| `shared/` | Reusable training and evaluation utilities, configurations, and dataset helpers. |
-| `concrete-papers-data-pipeline/` | Research-paper processing and QA dataset generation for concrete-materials fine-tuning experiments. |
-
----
-
-## 📊 Projects
-
-### Completed Modules (01–07)
-
-| Module | Project | Key Skills & Tools |
+| Question | What the runs showed | Evidence |
 |---|---|---|
-| 01 | MLP Trainer | PyTorch training loops, Typer CLI, reproducibility, CoverType classification. |
-| 02 | Transformer From Scratch | Scaled dot-product attention, multi-head attention, positional encoding, sequence classification. |
-| 03 | LLM Inference CLI | Hugging Face pipelines, streaming generation, model comparison, inference benchmarking. |
-| 04 | ArXiv QA Dataset | Synthetic QA generation, quality filtering, dataset preparation, experiment tracking. |
-| 05 | SFT Experiment | Qwen2.5-1.5B, LoRA fine-tuning, learning-rate comparison, qualitative evaluation. |
-| 06 | LoRA Rank Analysis | Rank sweep (r=8, 16, 32, 64), perplexity comparison, efficiency analysis. |
-| 07 | Efficient Fine-Tuning Analysis | Qwen3-1.7B, Qwen3-8B, LoRA, QLoRA, memory profiling, comparative evaluation. |
+| How much memory did LoRA save? | Peak allocation fell from 8.83 to 3.83 GiB on two Qwen3-1.7B runs. The LoRA run took 5.4 minutes longer. | [Measurements and limitations](07-efficient-finetuning-analysis/) |
+| Did increasing rank help? | Ranks 16 and 32 both reached 6.17 reported perplexity. Rank 16 used 0.54 GiB less memory. | [Four-rank comparison](06-lora-rank-analysis/) |
+| Did fine-tuning produce grounded answers? | Across ten questions at two learning rates, every answer received the lowest grounding score. | [Item-level scores](05-sft-experiment/scoring.md) |
 
-### Current Roadmap (08–14)
+These are historical observations. The [engineering review](REVIEW.md) separates measured results from later code corrections, including a change to how perplexity is calculated.
 
-| Module | Project | Key Skills & Tools | Status |
-|---|---|---|---|
-| 08 | Alignment & Preference Optimization | DPO, preference learning, alignment evaluation | Deferred |
-| 09 | Retrieval-Augmented Generation System | Embeddings, chunking, Qdrant, retrieval, source grounding | In Progress |
-| 10 | RAG Evaluation & Benchmarking | BM25, hybrid search, reranking, RAGAS, bootstrap confidence intervals | Planned |
-| 11 | LLM Inference & Serving | FastAPI, asynchronous Python, Docker, latency and load testing | Planned |
-| 12 | Agentic Workflows & MCP | LangGraph, MCP tools, deterministic routing, guardrails, evaluation | Planned |
-| 13 | Production Deployment & MLOps | Modal, GitHub Actions, observability, cost controls, deployment | Planned |
-| 14 | Portfolio & Applications | Reproducible demonstrations, technical documentation, portfolio preparation | Planned |
+## Project index
 
-*Current development focuses on an integrated research-grounded RAG and agentic system for sustainable and alternative concrete materials.*
+| Module | Implementation | Inspect |
+|---|---|---|
+| [01 · Forest cover classification](01-mlp-trainer/) | MLP training, validation and learning-rate scheduling | [Training tests](01-mlp-trainer/tests/test_trainer.py) |
+| [02 · Transformer from scratch](02-transformer-from-scratch/) | Multi-head attention, padding masks and AG News classification | [PyTorch reference comparison](02-transformer-from-scratch/tests/test_attention.py) |
+| [03 · Inference CLI](03-llm-inference-cli/) | Streaming, greedy decoding and generation timing | [Local model test](03-llm-inference-cli/tests/test_local_model.py) |
+| [04 · arXiv dataset](04-arxiv-qa-dataset/) | Synthetic QA generation, restart handling and filtering | [Generator](04-arxiv-qa-dataset/src/generator.py) |
+| [05 · Supervised fine-tuning](05-sft-experiment/) | Learning-rate comparison on Qwen2.5-1.5B | [Scoring rubric](05-sft-experiment/eval/qualitative_rubric.md) |
+| [06 · LoRA rank](06-lora-rank-analysis/) | Memory, runtime and validation loss across four ranks | [Sweep script](06-lora-rank-analysis/scripts/main.py) |
+| [07 · Fine-tuning efficiency](07-efficient-finetuning-analysis/) | Baseline, LoRA and QLoRA on a Modal L4 | [Retrospective](07-efficient-finetuning-analysis/POSTMORTEM.md) |
 
----
+The [concrete data pipeline](concrete-papers-data-pipeline/) includes 2,537 QA pairs from 277 paper IDs and a [manual review of 20 cases](concrete-papers-data-pipeline/spot_check_audit.md). The [shared package](shared/) contains the evaluation and reporting code.
 
-## 🛠️ Tools & Technologies
+## Verification
 
-| Category | Tools |
-|---|---|
-| Core | Python 3.12+, PyTorch, Hugging Face Transformers, Datasets |
-| Fine-tuning | Unsloth,  Comet ML |
-| RAG & Evaluation | Qdrant, BM25, RAGAS, pytest |
-| Agents | LangGraph, MCP |
-| Serving & Deployment | FastAPI, Docker, Modal, GitHub Actions |
-| Observability | Opik, Comet ML |
-| Development | Git, GitHub, VS Code, uv |
-
-*Some technologies are scheduled for upcoming modules.*
-
----
-
-## 🚀 Quick Start
+For a quick check, run this from the repository root with Python 3.12. It reads both committed split files using only the standard library.
 
 ```bash
-git clone https://github.com/vaadewoyin/llm-engineering-journey.git
-cd llm-engineering-journey
-
-# Each module has its own implementation and setup instructions.
-# Example:
-cd 01-mlp-trainer
+python concrete-papers-data-pipeline/src/verify_no_leakage.py
 ```
+
+For the complete CPU checks, use [uv](https://docs.astral.sh/uv/) on Linux with Python 3.12. Installation needs network access. The tests use local inputs and a randomly initialized miniature language model.
+
+```bash
+uv venv --python 3.12 .venv
+uv pip install torch==2.16.0+cpu --index https://download.pytorch.org/whl/cpu --default-index https://pypi.org/simple
+uv pip install -r requirements-test.txt
+.venv/bin/python scripts/check.py
+```
+
+The [check script](scripts/check.py) runs projects in separate processes. GPU training, external APIs and private datasets are outside the CPU suite. See each module for its own locked environment and prerequisites.
+
+## Archive notes
+
+The original design notes, notebooks and historical scores remain available for context. Codex assisted with the closing audit, implementation fixes, tests and documentation. The [license](LICENSE) covers the project code. Paper excerpts and third-party models retain their own terms.

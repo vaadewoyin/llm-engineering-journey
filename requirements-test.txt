@@ -1,0 +1,11 @@
+# CPU review environment, Python 3.12. Install CPU PyTorch separately.
+pytest==9.2.0
+ruff==0.17.8
+matplotlib==3.11.2
+numpy==2.6.0
+scikit-learn==1.10.0
+torchmetrics==1.9.0
+transformers==5.5.3
+typer==0.34.0
+rich==15.0.0
+accelerate==1.13.0

@@ -1,5 +1,7 @@
 # POSTMORTEM — Week 6 LoRA Rank Analysis
 
+> Historical notes from the original experiment. See the [module README](README.md) for the reviewed implementation and [audit](../REVIEW.md) for interpretation.
+
 ## 1. What I built
 Built LoRA rank analysis pipeline for ArXiv ML abstract QA dataset (filtered 703 pairs) to find inflection point where increasing rank stops improving performance. Tested ranks 8, 16, 32, 64 on Qwen2.5‑1.5B with fixed hyperparameters (LR=2e‑4, 3 epochs).
 

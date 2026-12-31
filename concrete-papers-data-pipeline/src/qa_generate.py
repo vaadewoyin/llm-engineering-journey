@@ -6,6 +6,7 @@ each chunk, and generates one grounded QA pair per chunk.
 
 # Env: must be set before vllm is imported
 import os
+
 os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
 
 # Imports
@@ -14,7 +15,7 @@ import re
 from itertools import islice
 
 from dotenv import load_dotenv
-from vllm import LLM, SamplingParams  
+from vllm import LLM, SamplingParams
 from transformers import AutoTokenizer
 import opik
 from opik import track
@@ -44,8 +45,7 @@ def extract_json_array(text):
 
     text = text.strip()
 
-    fence = re.search(r"```(?:json)?\s*(.*?)```", text,
-                       flags=re.DOTALL | re.IGNORECASE)
+    fence = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
     if fence:
         text = fence.group(1).strip()
 
@@ -65,8 +65,7 @@ def extract_json_array(text):
 # Prompt building
 def build_user_prompt(chunk_text, paper_title=None):
     title_block = (
-        f"<paper_title>\n{paper_title}\n</paper_title>\n\n"
-        if paper_title else ""
+        f"<paper_title>\n{paper_title}\n</paper_title>\n\n" if paper_title else ""
     )
 
     return f"""
@@ -109,8 +108,10 @@ def filter_chunks(chunks_path, filtered_path, token_threshold=150):
         else:
             removed += 1
     save_jsonl(filtered_path, kept)
-    print(f"Kept: {len(kept)} chunks, Removed: {removed} chunks "
-          f"(threshold {token_threshold})")
+    print(
+        f"Kept: {len(kept)} chunks, Removed: {removed} chunks "
+        f"(threshold {token_threshold})"
+    )
     return len(kept), removed
 
 
@@ -153,7 +154,7 @@ def create_prompts(chunks, tokenizer):
 
 def sort_prompts(chunks, prompts):
     combined = sorted(
-        zip(chunks, prompts),
+        zip(chunks, prompts, strict=True),
         key=lambda pair: pair[0].get("token_count", 0),
     )
     chunks_sorted = [c for c, _ in combined]
@@ -162,7 +163,7 @@ def sort_prompts(chunks, prompts):
 
 
 # Generation
-@track(name=f"{CFG.project_name}-generate")
+@track(capture_input=False, capture_output=False, name=f"{CFG.project_name}-generate")
 def generate_batch(batch_prompts, llm, sampling_params):
     """One call to vLLM — it handles internal batching/scheduling itself."""
     outputs = llm.generate(batch_prompts, sampling_params, use_tqdm=False)
@@ -170,8 +171,7 @@ def generate_batch(batch_prompts, llm, sampling_params):
 
 
 @track(capture_input=False, capture_output=False)
-def batch_qa_generation(chunks, prompts, llm, cfg: QAConfig,
-                         checkpoint_every=5):
+def batch_qa_generation(chunks, prompts, llm, cfg: QAConfig, checkpoint_every=5):
 
     bad_path = str(cfg.qa_pairs_path).replace(".jsonl", "_bad.jsonl")
     qa_written = 0
@@ -186,15 +186,16 @@ def batch_qa_generation(chunks, prompts, llm, cfg: QAConfig,
 
     num_batches = (len(prompts) + cfg.batch_size - 1) // cfg.batch_size
 
-    with open(cfg.qa_pairs_path, "w", encoding="utf-8") as f_out, \
-         open(bad_path, "w", encoding="utf-8") as f_bad:
-
+    with (
+        open(cfg.qa_pairs_path, "w", encoding="utf-8") as f_out,
+        open(bad_path, "w", encoding="utf-8") as f_bad,
+    ):
         prompt_batches = chunked(prompts, cfg.batch_size)
         chunk_batches = chunked(chunks, cfg.batch_size)
 
         for batch_idx, (batch_prompts, batch_chunks) in enumerate(
-                zip(prompt_batches, chunk_batches)):
-
+            zip(prompt_batches, chunk_batches, strict=True)
+        ):
             try:
                 responses = generate_batch(
                     batch_prompts=batch_prompts,
@@ -202,23 +203,33 @@ def batch_qa_generation(chunks, prompts, llm, cfg: QAConfig,
                     sampling_params=sampling_params,
                 )
             except Exception as e:
-                print(f"[batch {batch_idx}] generation failed: {e}")
-                continue
+                raise RuntimeError(
+                    f"Batch {batch_idx} failed. Output is incomplete."
+                ) from e
 
-            for response_text, chunk in zip(responses, batch_chunks):
+            for response_text, chunk in zip(responses, batch_chunks, strict=True):
                 parsed = extract_json_array(response_text)
                 if not parsed:
-                    f_bad.write(json.dumps({
-                        "global_id": chunk.get("global_id"),
-                        "chunk_id": chunk.get("chunk_id"),
-                        "raw_output": response_text,
-                    }, ensure_ascii=False) + "\n")
+                    f_bad.write(
+                        json.dumps(
+                            {
+                                "global_id": chunk.get("global_id"),
+                                "chunk_id": chunk.get("chunk_id"),
+                                "raw_output": response_text,
+                            },
+                            ensure_ascii=False,
+                        )
+                        + "\n"
+                    )
                     continue
 
                 qa = parsed[0]
                 if not isinstance(qa, dict):
                     continue
-                if "question" not in qa or "answer" not in qa:
+                if not all(
+                    isinstance(qa.get(k), str) and qa[k].strip()
+                    for k in ("question", "answer")
+                ):
                     continue
 
                 for key in cfg.metadata_keys:
@@ -230,8 +241,10 @@ def batch_qa_generation(chunks, prompts, llm, cfg: QAConfig,
             if (batch_idx + 1) % checkpoint_every == 0:
                 f_out.flush()
                 os.fsync(f_out.fileno())
-                print(f"[checkpoint] {batch_idx + 1}/{num_batches} batches, "
-                      f"{qa_written} QA pairs")
+                print(
+                    f"[checkpoint] {batch_idx + 1}/{num_batches} batches, "
+                    f"{qa_written} QA pairs"
+                )
 
     print(f"Done. {qa_written} QA pairs written to {cfg.qa_pairs_path}")
     if os.path.exists(bad_path) and os.path.getsize(bad_path) > 0:
@@ -244,9 +257,9 @@ def run_pipeline(cfg: QAConfig = CFG):
     if not COMET_ML_KEY:
         raise RuntimeError("COMET_API_KEY not found in environment / .env")
 
+    os.environ["OPIK_PROJECT_NAME"] = cfg.project_name
     opik.configure(
         api_key=COMET_ML_KEY,
-        project_name=cfg.project_name,
         use_local=False,
         workspace=cfg.workspace,
     )
@@ -255,16 +268,17 @@ def run_pipeline(cfg: QAConfig = CFG):
 
     llm = LLM(
         model=cfg.model_name,
-        dtype="auto",                      
+        dtype="auto",
         max_model_len=cfg.max_seq_length,
         gpu_memory_utilization=0.9,
-        limit_mm_per_prompt={"image": 0, "video": 0},  
+        limit_mm_per_prompt={"image": 0, "video": 0},
         max_num_seqs=192,
-        trust_remote_code=True,
+        trust_remote_code=False,
     )
 
-    process_chunks(cfg.chunks_path, cfg.filtered_path,
-                    cfg.final_chunks_path, cfg.token_threshold)
+    process_chunks(
+        cfg.chunks_path, cfg.filtered_path, cfg.final_chunks_path, cfg.token_threshold
+    )
 
     chunks = load_jsonl(cfg.final_chunks_path)
     prompts = create_prompts(chunks, tokenizer)

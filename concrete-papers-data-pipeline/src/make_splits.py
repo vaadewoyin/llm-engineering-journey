@@ -1,7 +1,7 @@
 """Split cleaned QA pairs into train and val.
 
 Splitting by paper, not by row, prevents the same paper appearing in
-both splits. 
+both splits.
 """
 
 import json
@@ -46,8 +46,10 @@ def split_papers(groups, cfg):
 
     n = len(paper_ids)
     n_train = round(cfg.split_proportions["train"] * n)
-    train_ids = set(paper_ids[:n_train])
-    val_ids = set(paper_ids[n_train:])
+    if not 0 < n_train < n:
+        raise ValueError("The split requires at least one paper on each side")
+    train_ids = paper_ids[:n_train]
+    val_ids = paper_ids[n_train:]
 
     train_rows = [r for pid in train_ids for r in groups[pid]]
     val_rows = [r for pid in val_ids for r in groups[pid]]

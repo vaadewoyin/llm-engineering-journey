@@ -3,7 +3,7 @@
 Holds the instruction prompts used by the generation and judging stages.
 """
 
-QA_GENERATION_SYSTEM_PROMPT  = """
+QA_GENERATION_SYSTEM_PROMPT = """
 You are an expert civil engineer and scientific QA dataset generator specializing
 in sustainable concrete, alternative cementitious materials, supplementary
 cementitious materials, agricultural and industrial waste materials, recycled

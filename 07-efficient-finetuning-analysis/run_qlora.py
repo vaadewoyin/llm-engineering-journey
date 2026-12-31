@@ -3,19 +3,19 @@
 import os
 from pathlib import Path
 
-import unsloth  
+from unsloth import FastLanguageModel
 import comet_ml
 import torch
 from dotenv import load_dotenv
 from trl import SFTConfig, SFTTrainer
-from unsloth import FastLanguageModel
 
+from shared.reporting import training_metrics
 from shared.config import load_baseline_eval_config
 from shared.data import format_chat, prepare_dataset
 from shared.memory import peak_snapshot, profile_memory, reset_peak
 
 OUTPUT_DIR = Path(__file__).parent / "outputs" / "qlora_nf4"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
 
 CONFIG = {
     "model_name": "unsloth/Qwen3-8B",
@@ -25,8 +25,13 @@ CONFIG = {
     "lora_alpha": 16,
     "lora_dropout": 0.0,
     "lora_target_modules": [
-        "q_proj", "k_proj", "v_proj", "o_proj",
-        "gate_proj", "up_proj", "down_proj",
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_proj",
+        "up_proj",
+        "down_proj",
     ],
     "data_hf_repo": "vaadewoyin/llm-engineering-journey-data",
     "batch_size": 2,
@@ -55,6 +60,9 @@ def setup_comet(project_name: str) -> None:
 
 
 def main():
+    if not torch.cuda.is_available() or not torch.cuda.is_bf16_supported():
+        raise RuntimeError("This experiment requires a BF16-capable CUDA device.")
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     setup_comet(CONFIG["comet_project"])
     eval_cfg = load_baseline_eval_config()
 
@@ -88,7 +96,7 @@ def main():
     training_args = SFTConfig(
         output_dir=str(OUTPUT_DIR),
         run_name=CONFIG["run_name"],
-        report_to=["comet_ml"],
+        report_to=["comet_ml"] if os.getenv("COMET_API_KEY") else [],
         dataset_text_field="text",
         max_length=CONFIG["max_seq_length"],
         per_device_train_batch_size=CONFIG["batch_size"],
@@ -116,50 +124,31 @@ def main():
     with profile_memory("trainer init"):
         trainer = SFTTrainer(
             model=model,
-            tokenizer=tokenizer,
+            processing_class=tokenizer,
             train_dataset=train_ds,
             eval_dataset=eval_ds,
             args=training_args,
         )
 
+    counts = {
+        "trainable_parameters": sum(
+            p.numel() for p in model.parameters() if p.requires_grad
+        ),
+        "parameter_elements": sum(p.numel() for p in model.parameters()),
+    }
+    if not counts["trainable_parameters"]:
+        raise RuntimeError("No trainable parameters")
     reset_peak()
-    trainer.train()
+    result = trainer.train()
     peaks = peak_snapshot()
-
-    history = trainer.state.log_history
-    eval_losses = [h["eval_loss"] for h in history if "eval_loss" in h]
-    final_eval_loss = eval_losses[-1] if eval_losses else None
-    final_train_loss = history[-1].get("train_loss")
-    train_runtime = history[-1].get("train_runtime")
 
     model.save_pretrained(str(OUTPUT_DIR / "final"))
     tokenizer.save_pretrained(str(OUTPUT_DIR / "final"))
-
-    adapter_file = OUTPUT_DIR / "final" / "adapter_model.safetensors"
-    adapter_size_mb = (
-        adapter_file.stat().st_size / 1024**2 if adapter_file.exists() else None
-    )
-
+    metrics = training_metrics(trainer, result, peaks, OUTPUT_DIR, counts)
     exp = comet_ml.get_running_experiment()
     if exp:
-        exp.log_metric("peak_allocated_gb", peaks["peak_allocated_gb"])
-        exp.log_metric("peak_reserved_gb", peaks["peak_reserved_gb"])
-        exp.log_metric("final_train_loss", final_train_loss or 0)
-        exp.log_metric("final_eval_loss", final_eval_loss or 0)
-        exp.log_metric("best_eval_loss", trainer.state.best_metric or 0)
-        exp.log_metric("train_runtime_sec", train_runtime or 0)
-        exp.log_metric("adapter_size_mb", adapter_size_mb or 0)
+        exp.log_metrics(metrics)
         exp.end()
-
-    print(f"\n{'='*60}")
-    print(f"QLORA-NF4 COMPLETE — {CONFIG['run_name']}")
-    print(f"  peak allocated: {peaks['peak_allocated_gb']:.2f} GB")
-    print(f"  peak reserved:  {peaks['peak_reserved_gb']:.2f} GB")
-    print(f"  adapter size:   {adapter_size_mb:.1f} MB")
-    print(f"  final train loss: {final_train_loss:.4f}")
-    print(f"  final eval loss:  {final_eval_loss:.4f}")
-    print(f"  wall-clock: {train_runtime / 60:.1f} min")
-    print(f"{'='*60}")
 
 
 if __name__ == "__main__":

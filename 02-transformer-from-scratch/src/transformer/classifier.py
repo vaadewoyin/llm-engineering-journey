@@ -4,6 +4,7 @@ import torch.nn as nn
 from transformer.positional import PositionalEncoding
 from transformer.encoder import TransformerEncoder
 
+
 class TransformerClassifier(nn.Module):
     """
     Transformer-based classifier model for sequence classification
@@ -17,13 +18,26 @@ class TransformerClassifier(nn.Module):
         num_layers (int): number of layers in the transformer encoder.
         num_outputs (int): number of output classes for classification.
     """
-    def __init__(self, vocab_size: int, context_len: int, emb_dim: int, num_heads:int,
-                 dropout:float, ffn_hidden_dim: int, num_layers: int, num_outputs: int) -> None:
+
+    def __init__(
+        self,
+        vocab_size: int,
+        context_len: int,
+        emb_dim: int,
+        num_heads: int,
+        dropout: float,
+        ffn_hidden_dim: int,
+        num_layers: int,
+        num_outputs: int,
+    ) -> None:
         super().__init__()
         self.token_embedding = nn.Embedding(vocab_size, emb_dim)
-        self.positional_encoding = PositionalEncoding(context_len=context_len, emb_dim=emb_dim)
-        self.transformer_encoder = TransformerEncoder(emb_dim, num_heads, dropout,
-                                                      ffn_hidden_dim, num_layers)
+        self.positional_encoding = PositionalEncoding(
+            context_len=context_len, emb_dim=emb_dim
+        )
+        self.transformer_encoder = TransformerEncoder(
+            emb_dim, num_heads, dropout, ffn_hidden_dim, num_layers
+        )
         self.classifier = nn.Linear(emb_dim, num_outputs)
 
     def forward(self, x, attn_mask=None, key_padding_mask=None) -> torch.Tensor:
@@ -38,9 +52,9 @@ class TransformerClassifier(nn.Module):
         # Token embedding
         token_embedded_input = self.token_embedding(x)
         positional_encoded_input = self.positional_encoding(token_embedded_input)
-        transformer_encoder_output = self.transformer_encoder(positional_encoded_input, attn_mask,
-                                                              key_padding_mask)
+        transformer_encoder_output = self.transformer_encoder(
+            positional_encoded_input, attn_mask, key_padding_mask
+        )
         cls_token = transformer_encoder_output[:, 0, :]
         logits = self.classifier(cls_token)
         return logits
-

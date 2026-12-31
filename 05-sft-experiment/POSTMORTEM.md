@@ -1,5 +1,7 @@
 # POSTMORTEM — Week 5 SFT Experiment
 
+> Historical notes from the original experiment. See the [module README](README.md) for the reviewed implementation and [audit](../REVIEW.md) for interpretation.
+
 ## 1. What I built
 Built lora based sft pipeline for arxiv ml abstract qa dataset and also compared performance of the model (Qwen2.5-1.5B) trained with two different learning rate.
 

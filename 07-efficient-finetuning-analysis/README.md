@@ -1,109 +1,43 @@
-# Efficient Fine-Tuning Analysis: Full FT vs LoRA vs QLoRA
+# 07 · Memory and validation loss across three Qwen runs
 
-[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
-[![Unsloth](https://img.shields.io/badge/🤗%20Unsloth-LoRA-orange)](https://github.com/unslothai/unsloth)
-[![Comet ML](https://img.shields.io/badge/Comet%20ML-Experiment%20Tracking-purple)](https://www.comet.com)
+On a Modal L4, the 1.7B rank-16 LoRA run used **5.00 GiB less peak allocated memory** than the 1.7B baseline. It took **5.4 minutes longer**. Their reported validation losses differed by 0.0019.
 
-> Comparing full fine-tuning, LoRA, and QLoRA on generated Q&A pairs 
-## What this project compares
+## Historical measurements
 
-Three fine-tuning methods, same dataset:
+| Metric | [Baseline](run_full_finetune.py) | [LoRA](run_lora.py) | [4-bit QLoRA](run_qlora.py) |
+|---|---:|---:|---:|
+| Qwen3 parameters | 1.7B | 1.7B | 8B |
+| Learning rate in scripts | 0.00002 | 0.0001 | 0.0001 |
+| Peak allocated memory, GiB | 8.83 | 3.83 | 7.84 |
+| Peak reserved memory, GiB | 8.91 | 3.93 | 8.02 |
+| Training minutes | 20.1 | 25.5 | 39.1 |
+| Reported training loss | 1.4361 | 1.4730 | 1.2755 |
+| Last logged validation loss | 1.4039 | 1.4020 | 1.3236 |
+| Adapter size, MiB | — | 66.5 | 166.6 |
 
-| Method | Model | Trainable params |
-|---|---|---|
-| Full FT | Qwen3-1.7B | 1.41B (82%) — measured |
-| LoRA r=16 | Qwen3-1.7B | ~18M — estimated from r × (in+out) |
-| QLoRA-NF4 | Qwen3-8B | ~45M — estimated from r × (in+out) |
+The historical “full FT” script used no adapter. The original report recorded 1.41B trainable parameters, about 82% of the model. The archive therefore calls it the non-adapter baseline. The memory counters use powers of 1024. The timer covers training, excluding initial model loading.
 
-## Dataset
+### What the numbers support
 
-- **Repo:** [`vaadewoyin/llm-engineering-journey-data`](https://huggingface.co/datasets/vaadewoyin/llm-engineering-journey-data)
-- **Train / val:** 2,070 / 468 pairs, split by paper, no paper appears in both splits
-- **Token length:** mean 104, p95 158, max 304 → `max_seq_length=512`
-- **Domain:** QA pairs generated from concrete papers (see `concrete-papers-data-pipeline/`)
+The two 1.7B runs show a 56.6% reduction in observed allocated memory. They used different learning rates. With one run each, the loss difference cannot establish equivalence. QLoRA had the lowest observed loss, but its base model was larger and quantized. This comparison cannot isolate a method effect or establish factual answer quality.
 
-## Results
+## Data and verification
 
-| Metric | Full FT 1.7B | LoRA r=16 1.7B | QLoRA-NF4 8B |
-|---|---|---|---|
-| Peak VRAM (allocated) | 8.83 GB | **3.83 GB** | 7.84 GB |
-| Peak VRAM (reserved) | 8.91 GB | **3.93 GB** | 8.02 GB |
-| Wall-clock | **20.1 min** | 25.5 min | 39.1 min |
-| Final train loss | 1.4361 | 1.4730 | **1.2755** |
-| Final eval loss | 1.4039 | 1.4020 | **1.3236** |
-| Adapter size on disk | - | **66.5 MB** | 166.6 MB |
-| Hardware | Modal L4 | Modal L4 | Modal L4 |
+The original run notes list 2,070 training pairs and 468 validation pairs from the [Hub dataset](https://huggingface.co/datasets/vaadewoyin/llm-engineering-journey-data). The [repository snapshot](../concrete-papers-data-pipeline/) contains **2,069 and 468**. The exact training revision is unknown. Keep this discrepancy visible when comparing results.
 
-## Findings
+## Run separately on a compatible CUDA machine
 
-**1. Base model capacity beats training method.** QLoRA on 8B (only ~50M trainable params, 4-bit base) reached eval loss 1.3236 — clearly better than both 1.7B runs (1.4020, 1.4039). Training ~3% of a 4.7× larger model outperforms training 82% of a small one.
-
-**2. LoRA matches full FT at 2.3× less memory.** 1.4020 vs 1.4039 eval loss — indistinguishable — at 3.83 GB vs 8.83 GB peak. The 66.5 MB adapter is 51× smaller than full weights.
-
-## Project Structure
-
-```
-07-efficient-finetuning-analysis/
-├── run_full_finetune.py       — full FT of Qwen3-1.7B
-├── run_lora.py                — LoRA r=16 on Qwen3-1.7B
-├── run_qlora.py               — QLoRA-NF4 on Qwen3-8B
-├── outputs/
-│   ├── sft/final/             — full FT weights (~3.4 GB)
-│   ├── lora_r16/final/        — LoRA adapter (66.5 MB)
-│   └── qlora_nf4/final/       — QLoRA adapter (166.6 MB)
-├── DESIGN.md                  — problem, components, failure modes, boundaries
-├── POSTMORTEM.md              — prediction vs actual, lessons learned
-└── README.md                  — this file
-```
-
-## To Reproduce This
-
-### 1. Clone and install
+From this directory with access to the model and dataset, choose a script. Each command after setup starts a separate training run.
 
 ```bash
-git clone https://github.com/vaadewoyin/llm-engineering-journey.git
-cd llm-engineering-journey/shared
-uv pip install -e .
-
-cd ../07-efficient-finetuning-analysis
-uv sync
+uv sync --locked
+uv run python run_full_finetune.py
+uv run python run_lora.py
+uv run python run_qlora.py
 ```
 
-### 2. Set credentials
+The scripts use BF16, three epochs, a 512-token limit and seed 42. They read the seed from [shared settings](../shared/configs/baseline_eval_config.json). The older hardware notes in that file describe a planning assumption. Long examples can be truncated. The scripts check the loaded splits, write model or adapter files under `outputs/` and save a local metrics.json per run. COMET_API_KEY enables external tracking.
 
-Create a `.env` file at the repo root:
+[Original design](DESIGN.md) · [Retrospective](POSTMORTEM.md) · [Review scope](../REVIEW.md)
 
-```
-COMET_API_KEY=your_comet_key
-HF_TOKEN=your_hf_token
-```
-
-### 3. Run
-
-```bash
-uv run python run_full_finetune.py   # ~20 min on L4
-uv run python run_lora.py            # ~25 min on L4
-uv run python run_qlora.py           # ~39 min on L4
-```
-
-Each script:
-- Loads the locked eval config (`shared/configs/baseline_eval_config.json`) for the seed
-- Loads the dataset from HuggingFace Hub
-- Profiles VRAM at model load, trainer init, and peak during training
-- Logs to Comet project `concrete-ft-phase` under a distinct run name
-- Saves the final model or adapter to `outputs/<run_name>/final/`
-
-## Known Limitations
-
-1. **Sequences longer than 512 tokens.** Training data seq len is capped at 512 and longer examples get truncated.
-2. **Models larger than 8B.** Every config is sized to fit 24 GB VRAM on Modal L4. Larger models would need more GPU.
-
-## AI Usage Disclosure
-
-Per the plan's rules, core logic was written by hand. AI was used for:
-- **Syntax help** on Unsloth, TRL, and Comet APIs where the documentation was incomplete
-- **Boilerplate** — the final print block and Comet logging block
-- **Error diagnosis** — reading stack traces for Unsloth / transformers version mismatches
-- **README structure and phrasing** — the outline and wording of this document
-
-No core logic (training loop, memory profiling, chat formatting, config loading) was AI-authored. See `DESIGN.md` for the full design rationale.
+The original disclosure described hand-written training logic with AI assistance on syntax, logging, debugging and documentation. The later Codex review also changed implementation and test code.
