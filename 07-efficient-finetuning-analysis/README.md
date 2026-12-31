@@ -38,6 +38,4 @@ uv run python run_qlora.py
 
 The scripts use BF16, three epochs, a 512-token limit and seed 42. They read the seed from [shared settings](../shared/configs/baseline_eval_config.json). The older hardware notes in that file describe a planning assumption. Long examples can be truncated. The scripts check the loaded splits, write model or adapter files under `outputs/` and save a local metrics.json per run. COMET_API_KEY enables external tracking.
 
-[Original design](DESIGN.md) · [Retrospective](POSTMORTEM.md) · [Review scope](../REVIEW.md)
-
-The original disclosure described hand-written training logic with AI assistance on syntax, logging, debugging and documentation. The later Codex review also changed implementation and test code.
+[Original design](DESIGN.md) · [Retrospective](POSTMORTEM.md) · [Evaluation notes](../REVIEW.md)

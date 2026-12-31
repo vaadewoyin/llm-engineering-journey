@@ -1,6 +1,6 @@
 # DESIGN.md
 
-> Historical notes from the original experiment. See the [module README](README.md) for the reviewed implementation and [audit](../REVIEW.md) for interpretation.
+> Historical notes from the original experiment. See the [module README](README.md) for usage and [evaluation notes](../REVIEW.md) for limitations.
 
 ## 1. Problem
 Choosing an approriate rank for fine-tuning a small language model on Q&A pairs generated from ArXiv ML abstracts inother to teach the model how to respond to ML questions.

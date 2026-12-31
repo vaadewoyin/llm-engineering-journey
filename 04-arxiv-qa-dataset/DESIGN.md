@@ -1,6 +1,6 @@
 # DESIGN.md — ARXIV-QA-DATASET
 
-> Historical notes from the original experiment. See the [module README](README.md) for the reviewed implementation and [audit](../REVIEW.md) for interpretation.
+> Historical notes from the original experiment. See the [module README](README.md) for usage and [evaluation notes](../REVIEW.md) for limitations.
 
 ## 1. Problem
 To create a high-quality Q&A dataset from Arxiv ML paper abstract for fine-tuning language model to answer technical question

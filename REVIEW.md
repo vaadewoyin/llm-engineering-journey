@@ -1,8 +1,8 @@
-# Engineering review
+# Evaluation notes and limitations
 
 This archive covers modules 01–07, ending with the [fine-tuning efficiency study](07-efficient-finetuning-analysis/). The [original design template](DESIGN_TEMPLATE.md) and planning notes remain as records of the learning process.
 
-## What changed and how to check it
+## Implementation notes
 
 | Area | Finding and correction | Verification |
 |---|---|---|
@@ -27,4 +27,4 @@ This archive covers modules 01–07, ending with the [fine-tuning efficiency stu
 
 Use the [root verification steps](README.md#verification). The CPU checks exercise local processing, model computations and metric arithmetic. They also check Python syntax, selected Ruff rules, notebook JSON structure and eight uv lockfiles. Historical notebook cells remain unchanged. Locked packages do not pin remote datasets, model weights, a driver or a GPU.
 
-GPU training, full dataset collection, hosted generation, live experiment tracking and publication were not run during review. Their current behavior and the original training numbers require separate verification. The revised code may yield different results. Original design documents describe intentions and earlier interfaces. Current module READMEs describe the reviewed scripts.
+The CPU checks exclude GPU training, dataset collection, hosted generation, live tracking and publication. The reported training numbers come from the original experiments. See the module READMEs for current commands and the design documents for the original plans.

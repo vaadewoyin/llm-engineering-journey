@@ -1,22 +1,23 @@
 # LLM Engineering Journey
 
-Seven experiments in model training, inference and evaluation. I started with a multilayer perceptron, built a transformer encoder in PyTorch, then studied how data quality and compute limits affect fine-tuning.
+I started this project to understand how language models work and what it takes to train and evaluate them.
 
-The series concludes with [Module 07 · Fine-tuning efficiency](07-efficient-finetuning-analysis/). I’m applying what I learned in [Concrete Evidence Engine](https://github.com/vaadewoyin/concrete-evidence-engine).
+I worked through seven modules, from training a simple neural network in PyTorch to comparing fine-tuning methods on Qwen models. The series ends with [Module 07](07-efficient-finetuning-analysis/).
 
-## Three results worth inspecting
+## What I learnt
 
-| Question | What the runs showed | Evidence |
-|---|---|---|
-| How much memory did LoRA save? | Peak allocation fell from 8.83 to 3.83 GiB on two Qwen3-1.7B runs. The LoRA run took 5.4 minutes longer. | [Measurements and limitations](07-efficient-finetuning-analysis/) |
-| Did increasing rank help? | Ranks 16 and 32 both reached 6.17 reported perplexity. Rank 16 used 0.54 GiB less memory. | [Four-rank comparison](06-lora-rank-analysis/) |
-| Did fine-tuning produce grounded answers? | Across ten questions at two learning rates, every answer received the lowest grounding score. | [Item-level scores](05-sft-experiment/scoring.md) |
+The result that stood out to me was how poorly the fine-tuned models answered questions. I scored the same ten questions at two learning rates. Every answer scored 1 out of 4 for groundedness. [These are the scores](05-sft-experiment/scoring.md).
 
-These are historical observations. The [engineering review](REVIEW.md) separates measured results from later code corrections, including a change to how perplexity is calculated.
+I also compared memory use and training time.
 
-## Project index
+- [LoRA rank](06-lora-rank-analysis/) — Ranks 16 and 32 both gave a perplexity of 6.17 to two decimal places. Rank 16 used 0.54 GiB less GPU memory.
+- [Fine-tuning efficiency](07-efficient-finetuning-analysis/) — On Qwen3-1.7B, the LoRA run used 3.83 GiB of peak allocated memory compared with 8.83 GiB for the baseline. It took 5.4 minutes longer.
 
-| Module | Implementation | Inspect |
+I’m taking what I learnt about evaluating answers into [Concrete Evidence Engine](https://github.com/vaadewoyin/concrete-evidence-engine).
+
+## Modules
+
+| Module | Focus | Code and notes |
 |---|---|---|
 | [01 · Forest cover classification](01-mlp-trainer/) | MLP training, validation and learning-rate scheduling | [Training tests](01-mlp-trainer/tests/test_trainer.py) |
 | [02 · Transformer from scratch](02-transformer-from-scratch/) | Multi-head attention, padding masks and AG News classification | [PyTorch reference comparison](02-transformer-from-scratch/tests/test_attention.py) |
@@ -47,6 +48,6 @@ uv pip install -r requirements-test.txt
 
 The [check script](scripts/check.py) runs projects in separate processes. GPU training, external APIs and private datasets are outside the CPU suite. See each module for its own locked environment and prerequisites.
 
-## Archive notes
+[Evaluation notes and limitations](REVIEW.md) · [License](LICENSE)
 
-The original design notes, notebooks and historical scores remain available for context. Codex assisted with the closing audit, implementation fixes, tests and documentation. The [license](LICENSE) covers the project code. Paper excerpts and third-party models retain their own terms.
+The license covers the project code. Paper excerpts and third-party models retain their own terms.

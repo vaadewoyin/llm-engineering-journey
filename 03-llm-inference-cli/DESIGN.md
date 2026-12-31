@@ -1,6 +1,6 @@
 # DESIGN.md — LLM Inference CLI
 
-> Historical notes from the original experiment. See the [module README](README.md) for the reviewed implementation and [audit](../REVIEW.md) for interpretation.
+> Historical notes from the original experiment. See the [module README](README.md) for usage and [evaluation notes](../REVIEW.md) for limitations.
 
 ## 1. Problem
 *[What am I solving and for whom? One or two sentences maximum.]*

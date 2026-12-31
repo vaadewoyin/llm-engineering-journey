@@ -9,7 +9,7 @@ I compared two rates for supervised fine-tuning of Qwen2.5-1.5B Instruct with ra
 
 The [score sheet](scoring.md) covers the same ten example IDs at each rate. Both sets scored 1/4 for factual correctness and grounding on every example. The 0.1-point gap amounts to one total rubric point across ten answers. This tiny sample gives little reason to favor either learning rate on answer quality.
 
-## What changed during review
+## How to interpret the scores
 
 The old scoring path removed the prompt by character count after decoding with special tokens removed. That can discard part of an answer. The printed scores remain historical because the original generations were unavailable for rescoring. The current script slices by input token count. It uses [token-weighted perplexity](../shared/src/shared/evaluation.py), whereas historical perplexities exponentiated the unweighted mean of per-example losses. Both include the prompt.
 
