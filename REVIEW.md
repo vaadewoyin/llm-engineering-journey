@@ -1,6 +1,6 @@
 # Engineering review
 
-This archive preserves experiments through module 07. Module 08 contained two empty files when reviewed. No alignment model was trained or evaluated in this repository. The empty roadmap entries for modules 09–14 were removed from the review branch. The [original design template](DESIGN_TEMPLATE.md) and planning notes remain as records of the learning process.
+This archive covers modules 01–07, ending with the [fine-tuning efficiency study](07-efficient-finetuning-analysis/). The [original design template](DESIGN_TEMPLATE.md) and planning notes remain as records of the learning process.
 
 ## What changed and how to check it
 
